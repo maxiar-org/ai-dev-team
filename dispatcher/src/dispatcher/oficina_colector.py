@@ -6,6 +6,11 @@ colector.maxiar.dev, detrás de un service token de Access). El hook de la Mac
 validan, se limpian y se reenvían a la oficina con el token de Pixel, que nunca sale del mini-PC.
 
 Solo se aceptan sesiones `mac-*`: el colector no puede tocar las conversaciones del equipo.
+
+Archivar o cerrar una sesión desde la app de Claude no dispara `SessionEnd`: el personaje quedaría para
+siempre. Por eso una sesión sin eventos por `idle` segundos se cierra sola ("inactiva"); si después vuelve a
+mandar algo, se la presenta de nuevo con un `SessionStart` en la carpeta de siempre (el hook manda `cwd` en
+cada evento, y acá solo se usa para eso). Lo mismo cuando la oficina se reinicia.
 Diseño: docs/superpowers/specs/2026-12-10-oficina-colector-design.md
 """
 
@@ -14,6 +19,8 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+import threading
+import time
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -32,12 +39,23 @@ FIELDS: dict[str, dict[str, int | None]] = {
     "SessionEnd": {"reason": 40},
 }
 COMMON = {"agent_name": 40}
+IDLE_SECONDS = 30 * 60
+FORGET_SECONDS = 24 * 3600  # una sesión cerrada por inactividad se recuerda un día, por si vuelve
+DEFAULT_CWD = CWD_PREFIX + "claude"
+
+
+class Session:
+    def __init__(self, cwd: str, now: float):
+        self.cwd, self.seen, self.live, self.agent_name = cwd, now, False, ""
 
 
 class Colector:
-    def __init__(self, send: Callable[[dict[str, Any]], None]):
-        self.send = send
-        self.counters = {"recibidos": 0, "rechazados": 0}
+    def __init__(self, send: Callable[[dict[str, Any]], None], clock: Callable[[], float] = time.monotonic,
+                 idle: float = IDLE_SECONDS):
+        self.send, self.clock, self.idle = send, clock, idle
+        self.sessions: dict[str, Session] = {}
+        self.lock = threading.Lock()  # el servidor es multihilo y expire() corre en el ciclo del bridge
+        self.counters = {"recibidos": 0, "rechazados": 0, "inactivas": 0}
 
     def receive(self, raw: Any) -> int:
         event = clean(raw)
@@ -45,8 +63,53 @@ class Colector:
             self.counters["rechazados"] += 1
             return 400
         self.counters["recibidos"] += 1
-        self.send(event)
+        sid, name, now = event["session_id"], event["hook_event_name"], self.clock()
+        cwd = raw.get("cwd") if isinstance(raw.get("cwd"), str) and raw["cwd"].startswith(CWD_PREFIX) else None
+        with self.lock:
+            session = self.sessions.get(sid)
+            if name == "SessionEnd":
+                self.sessions.pop(sid, None)
+                if session is None or not session.live:
+                    return 202  # ya la había cerrado por inactividad
+                self.send(event)
+                return 202
+            if session is None:
+                session = self.sessions[sid] = Session(cwd or DEFAULT_CWD, now)
+            elif cwd:
+                session.cwd = cwd[:120]
+            session.seen = now
+            session.agent_name = event.get("agent_name", session.agent_name)
+            if name == "SessionStart":
+                session.live = True
+            elif not session.live:
+                self.send(self._start(sid, session))  # volvió (o la oficina se reinició): se presenta de nuevo
+                session.live = True
+            self.send(event)
         return 202
+
+    def _start(self, sid: str, session: Session) -> dict[str, Any]:
+        event = {"hook_event_name": "SessionStart", "session_id": sid, "cwd": session.cwd}
+        if session.agent_name:
+            event["agent_name"] = session.agent_name
+        return event
+
+    def expire(self) -> None:
+        """Cierra las sesiones sin eventos hace rato: archivarlas en la app de Claude no avisa."""
+        now = self.clock()
+        with self.lock:
+            for sid, session in list(self.sessions.items()):
+                if session.live and now - session.seen >= self.idle:
+                    session.live = False
+                    self.counters["inactivas"] += 1
+                    self.send({"hook_event_name": "SessionEnd", "session_id": sid, "reason": "inactiva"})
+                elif not session.live and now - session.seen >= FORGET_SECONDS:
+                    del self.sessions[sid]
+
+    def office_restarted(self) -> None:
+        """La oficina perdió los personajes: cada sesión se vuelve a presentar con su próximo evento."""
+        with self.lock:
+            for session in self.sessions.values():
+                session.live = False
 
 
 def clean(raw: Any) -> dict[str, Any] | None:
