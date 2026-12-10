@@ -28,6 +28,8 @@ from urllib.parse import urlparse
 CONFIG = Path.home() / ".config" / "oficina-colector.env"
 AGENT_NAME = "Eduardo · Claude"
 MAX_TITLE = 60
+# Con el User-Agent de urllib, Cloudflare corta el pedido como bot (error 1010) antes de Access.
+USER_AGENT = "oficina-colector/1"
 
 KINDS = {
     "Bash": "execute", "Read": "read", "Edit": "edit", "Write": "edit", "MultiEdit": "edit",
@@ -95,7 +97,8 @@ def read_config(path: Path = CONFIG) -> dict[str, str]:
 def post(event: dict[str, Any], cfg: dict[str, str]) -> None:
     req = urllib.request.Request(
         cfg["COLECTOR_URL"].rstrip("/") + "/eventos", data=json.dumps(event).encode(), method="POST",
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['COLECTOR_TOKEN']}",
+        headers={"Content-Type": "application/json", "User-Agent": USER_AGENT,
+                 "Authorization": f"Bearer {cfg['COLECTOR_TOKEN']}",
                  "CF-Access-Client-Id": cfg["CF_ACCESS_CLIENT_ID"],
                  "CF-Access-Client-Secret": cfg["CF_ACCESS_CLIENT_SECRET"]})
     urllib.request.urlopen(req, timeout=3).close()

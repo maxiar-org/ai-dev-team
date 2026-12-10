@@ -78,3 +78,19 @@ def test_installer_keeps_other_hooks_and_is_idempotent(tmp_path):
                    capture_output=True)
     assert json.loads(settings.read_text()) == {"model": "x", "hooks": {"PreToolUse": [pixel]}}
     assert not (tmp_path / ".local/share/oficina-colector").exists()
+
+
+def test_post_sends_its_own_user_agent(monkeypatch):
+    sent = []
+
+    class Done:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(hook.urllib.request, "urlopen", lambda req, timeout: sent.append(req) or Done())
+    hook.post({"hook_event_name": "Stop"}, {"COLECTOR_URL": "https://c.example/", "COLECTOR_TOKEN": "t",
+                                            "CF_ACCESS_CLIENT_ID": "i", "CF_ACCESS_CLIENT_SECRET": "s"})
+    req = sent[0]
+    assert req.full_url == "https://c.example/eventos"
+    assert req.get_header("User-agent") == "oficina-colector/1"  # con el de urllib, Cloudflare corta con 1010
+    assert req.get_header("Cf-access-client-id") == "i" and req.get_header("Authorization") == "Bearer t"
