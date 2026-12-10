@@ -237,3 +237,9 @@ Solución temporal para el piloto: `cloudflared tunnel --url` desde la Mac, que 
 - **ADR definitivo y matriz de producción:** [ADR 0001](architecture/adr/0001-control-center-integracion.md) y [backlog del descubrimiento](architecture/control-center-discovery.md#8-backlog-ajustado) actualizados con el issue #49. Fork `integration` fijado en `9891d9d`, con tres parches: provider `openhands`, auditoría de dependencias y apodos por `agent_name`. Confirmado con `agent-playground#9` y `agent-playground#11`.
 - **CC-004, CC-005 y CC-011 hechos:** oficina local y hooks en la Mac (#46), áreas por repo (#43), apodos de puestos (#45 y #47), contadores, logs y guía de operación (#44). Resuelve los pendientes de la entrada anterior; CC-010 y CC-012 siguen en P1.
 - **Límite conocido:** al conectarte a mitad de una tarea podés ver «Idle» hasta la próxima herramienta. La oficina sigue siendo de solo lectura; las respuestas a `needs:human` van por GitHub.
+
+## 2026-12-10: responder desde la oficina, prueba de punta a punta
+
+En [agent-playground#13](https://github.com/maxiar-org/agent-playground/issues/13), el dev preguntó en qué idioma debía saludar `greet.sh`. Eduardo respondió «ingles por favor» desde la oficina: el bot publicó la respuesta firmada y sacó `needs:human`. La tarea se retomó sola y terminó en el [PR #14 mergeado](https://github.com/maxiar-org/agent-playground/pull/14).
+
+El fork en producción es `6ec9058`, con cinco parches: el 4 resuelve el «Idle» al conectarse tarde y el 5 permite responder desde la oficina. Quedan superadas esas limitaciones de la entrada anterior. Detalles en el [ADR 0001](architecture/adr/0001-control-center-integracion.md) y el [backlog actualizado](architecture/control-center-discovery.md#8-backlog-ajustado).

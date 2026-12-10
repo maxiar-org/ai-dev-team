@@ -11,9 +11,9 @@ Pixel Agents v1.6.0 (`4dd14d6`) compila y pasa 1494 tests. El código es MIT. Pe
 
 ## Decisión
 
-1. **Opción A, con alcance mínimo.** Fork `maxiar-org/pixel-agents` fijado por SHA, con tres parches documentados en «Consecuencias en producción». El primero agrega ruteo de eventos por `providerId` y un provider `openhands` sin instalación de hooks. Para la adopción sin transcript se usa la rama hooks-only que ya trae el upstream ([PR #1](https://github.com/maxiar-org/pixel-agents/pull/1)). Se propone al upstream como provider genérico.
-2. **El bridge vive en este repo, en Python:** hace polling de `events/search` de las conversaciones activas (`state.json`) y POST autenticado a `/api/hooks/openhands`. No escribe en Canvas ni en GitHub.
-3. **Sin shell React ni API nueva.** La oficina es un servicio aparte (`--no-terminal`, red interna, Cloudflare Access), enlazado desde `estado`. Projects, GitHub, Inbox e Inspector se extienden en `estado`.
+1. **Opción A, con alcance mínimo.** Fork `maxiar-org/pixel-agents` fijado por SHA, con cinco parches documentados en «Consecuencias en producción». El primero agrega ruteo de eventos por `providerId` y un provider `openhands` sin instalación de hooks. Para la adopción sin transcript se usa la rama hooks-only que ya trae el upstream ([PR #1](https://github.com/maxiar-org/pixel-agents/pull/1)). Se propone al upstream como provider genérico.
+2. **El bridge vive en este repo, en Python:** hace polling de `events/search` de las conversaciones activas (`state.json`) y POST autenticado a `/api/hooks/openhands`. No escribe en Canvas. Su única escritura en GitHub es responder la pregunta de un agente, mediante las acciones opcionales de `oficina_acciones.py`.
+3. **Sin shell React ni API general del Control Center.** La oficina es un servicio aparte (`--no-terminal`, red interna, Cloudflare Access), enlazado desde `estado`. Projects, GitHub, Inbox e Inspector se extienden en `estado`. La oficina suma únicamente las rutas de acciones para consultar y responder preguntas.
 4. **Sin base de datos en el MVP.** GitHub sigue como autoridad del trabajo, Canvas de la ejecución y Pixel del layout y lo visual.
 
 ## Alternativas descartadas
@@ -24,34 +24,43 @@ Pixel Agents v1.6.0 (`4dd14d6`) compila y pasa 1494 tests. El código es MIT. Pe
 
 ## Consecuencias
 
-- Hay que mantener los tres parches del fork, incluidos cambios en archivos que el upstream toca en cada release (`agentRuntime.ts`, `hookEventHandler.ts`). Mitigación: parches chicos con tests, ramas `upstream-main` / `integration` / `sync/*`, y la propuesta al upstream.
+- Hay que mantener los cinco parches del fork, incluidos cambios en archivos que el upstream toca en cada release (`agentRuntime.ts`, `hookEventHandler.ts`). Mitigación: parches chicos con tests, ramas `upstream-main` / `integration` / `sync/*`, y la propuesta al upstream.
 - Bus factor 1 en el upstream. Si el proyecto se abandona, el fork queda congelado y la oficina sigue funcionando. La reevaluación (Agent Office) se dispara solo si el fork deja de compilar con Node LTS.
 - Redistribuir exige conservar el aviso MIT y el de la Open Font License de la fuente. La licencia de los muebles y de la fuente se verificó el 2026-12-10 (CC-002b).
 
 ## Consecuencias en producción
 
-El fork lleva **tres parches**, registrados en [docs/fork-patches.md](https://github.com/maxiar-org/pixel-agents/blob/9891d9d/docs/fork-patches.md):
+El fork lleva **cinco parches**, registrados en [docs/fork-patches.md](https://github.com/maxiar-org/pixel-agents/blob/6ec9058/docs/fork-patches.md):
 
 1. **Provider `openhands` y ruteo por `providerId`.** El upstream procesaba todos los eventos con el provider de Claude. Canvas corre en otro servidor y no genera un transcript local: este parche permite adoptar sus sesiones por eventos push, usando la ruta hooks-only existente.
 2. **Auditoría de dependencias.** La versión de `ws` que traía el upstream era vulnerable a agotamiento de memoria por pongs. Se actualizó a 8.23.2 en el lockfile, junto con `glob` y `minimatch`. Quedan dos avisos moderados en estas últimas dependencias, registrados en el fork para revisar en cada sincronización; la auditoría no implica cero avisos.
 3. **Nombre del agente desde un provider push (`agent_name`).** El nombre visible era el directorio del repo, que también define el área. El parche permite mostrar el apodo del puesto —por ejemplo, «El Code»— sin cambiar la asignación al área. El bridge lo envía cuando tiene un nombre disponible.
+4. **Última herramienta para clientes que se conectan tarde** ([fork PR #4](https://github.com/maxiar-org/pixel-agents/pull/4)). Si abrís la oficina a mitad de un turno, ves la última herramienta del agente en vez de «Idle», incluso entre dos herramientas ya terminadas. El estado se limpia al terminar el turno.
+5. **Responder desde la oficina** ([fork PR #5](https://github.com/maxiar-org/pixel-agents/pull/5)). Al seleccionar un personaje en «Waiting for input», podés leer la pregunta, abrir el item y enviar la respuesta. El mismo parche corrige tres bugs de upstream:
 
-La integración se confirmó con la [tarea en vivo agent-playground#9](https://github.com/maxiar-org/agent-playground/issues/9) y la [prueba de apodos agent-playground#11](https://github.com/maxiar-org/agent-playground/issues/11). **Limitación conocida:** un cliente que se conecta a mitad de una tarea ve «Idle» hasta la próxima herramienta; ese estado visual no alcanza para concluir que la tarea se detuvo.
+   - «Waiting for input» desaparecía a los dos segundos: ahora persiste hasta que el agente vuelve a trabajar.
+   - Si el personaje se creaba después de recibir el estado de espera, no lo mostraba: ahora lo recibe al crearse.
+   - Un cliente que se conectaba tarde no recibía `awaitingInput`: ahora el servidor conserva y reenvía ese estado.
 
-La oficina es **de solo lectura**. Las respuestas a los agentes siguen yendo por GitHub: cuando aparece `needs:human`, respondé en el issue y sacá el label, o usá `@openhands ...` para retomar con tu instrucción. Ver [Cuando un agente pregunta](../../src/content/docs/guia/flujo-del-equipo.md#cuando-un-agente-pregunta).
+La integración se confirmó con la [tarea en vivo agent-playground#9](https://github.com/maxiar-org/agent-playground/issues/9) y la [prueba de apodos agent-playground#11](https://github.com/maxiar-org/agent-playground/issues/11). La respuesta desde la oficina se verificó de punta a punta con [agent-playground#13](https://github.com/maxiar-org/agent-playground/issues/13), que terminó en el [PR #14 mergeado](https://github.com/maxiar-org/agent-playground/pull/14).
+
+La única escritura desde la oficina es **responder la pregunta de un agente**. `oficina-bridge` publica en el issue o PR un comentario firmado del bot, encabezado con `**Respuesta de Eduardo** (desde la oficina):`, y saca `needs:human`. El dispatcher detecta la respuesta y retoma la tarea automáticamente. GitHub sigue siendo la fuente de verdad; esta acción no toca Canvas.
+
+El servidor de acciones del bridge escucha en `bridge-oficina:8092`, dentro de la red interna `oficina`, y solo arranca si existe `OFICINA_ACCIONES_TOKEN` con un valor no vacío. Usa el token de GitHub del bot, que queda en el bridge; la oficina y el navegador no lo reciben. La oficina reenvía las acciones con el token interno y requiere `PIXEL_ACTIONS_URL` y `PIXEL_ACTIONS_TOKEN` configurados. La autenticación de Eduardo es **Cloudflare Access** (política «Solo Eduardo») y el POST de la oficina exige **mismo origen** (`Origin` contra `Host`) para evitar CSRF. Las escalaciones que no son preguntas de un agente siguen en GitHub. Ver el [diseño de responder desde la oficina](../../superpowers/specs/2026-12-10-oficina-responder-design.md).
 
 ## Matriz de compatibilidad en producción
 
 | Componente | Versión |
 |---|---|
 | Pixel Agents upstream | v1.6.0 `4dd14d6` |
-| Fork en producción | `maxiar-org/pixel-agents`, rama `integration`, `9891d9d` (`ARG PIXEL_SHA` en `oficina/Dockerfile`) |
-| Parches del fork | 1: provider `openhands` y ruteo por `providerId`; 2: auditoría de dependencias (`ws` vulnerable); 3: nombre del agente desde un provider push (`agent_name`). Detalle en [docs/fork-patches.md del fork](https://github.com/maxiar-org/pixel-agents/blob/9891d9d/docs/fork-patches.md) |
+| Fork en producción | `maxiar-org/pixel-agents`, rama `integration`, `6ec9058` (`ARG PIXEL_SHA` en `oficina/Dockerfile`) |
+| Parches del fork | 1: provider `openhands` y ruteo por `providerId`; 2: auditoría de dependencias (`ws` vulnerable); 3: nombre del agente desde un provider push (`agent_name`); 4: última herramienta para clientes tardíos; 5: responder desde la oficina y correcciones de «Waiting for input». Detalle en [docs/fork-patches.md del fork](https://github.com/maxiar-org/pixel-agents/blob/6ec9058/docs/fork-patches.md) |
 | OpenHands Agent Canvas | 1.24.0 |
-| Contrato del bridge | Provider `openhands`, `protocolVersion` 1, 5 eventos (SessionStart, ToolStart, ToolEnd, TurnEnd, SessionEnd) con `agent_name` opcional |
+| Contrato del bridge | Provider `openhands`, `protocolVersion` 1, 5 eventos (SessionStart, ToolStart, ToolEnd, TurnEnd, SessionEnd) con `agent_name` opcional y `awaiting_input` en `TurnEnd` |
+| Acciones | Bridge: `GET /pregunta?session=<id>` y `POST /responder` con `{session, text}`; oficina: `GET /api/actions/question/:agentId` y `POST /api/actions/answer/:agentId` |
 | Node | 20 o superior |
 
-El Dockerfile fija el SHA completo `9891d9d1321df17919c1f6ae435eaecfad06064e` y usa Node 22. El contrato del provider declara `protocolVersion` 1; el bridge manda los cinco eventos con `agent_name` opcional, sin incluir `protocolVersion` en cada POST.
+El Dockerfile fija el SHA completo `6ec905899ccf30d5a2eec633e8e5ac6b816a853b` y usa Node 22. El contrato del provider declara `protocolVersion` 1; el bridge manda los cinco eventos con `agent_name` opcional y `awaiting_input` en `TurnEnd`, sin incluir `protocolVersion` en cada POST.
 
 ## Rollback
 
