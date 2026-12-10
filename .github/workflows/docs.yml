@@ -2,7 +2,7 @@ name: Publicar docs
 
 on:
   push:
-    branches: [main]
+    branches: [main, "agent/**"]
     paths:
       - "docs/**"
       - ".github/workflows/docs.yml"
@@ -14,7 +14,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,14 +40,17 @@ jobs:
         run: npm run build
 
       - name: Configurar GitHub Pages
+        if: github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
 
       - name: Subir el artefacto
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs/dist
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:

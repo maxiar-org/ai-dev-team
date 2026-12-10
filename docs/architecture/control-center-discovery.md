@@ -1,6 +1,6 @@
 # Control Center: descubrimiento y evaluación técnica (Fase 0)
 
-**Fecha:** 2026-12-10 · **Estado:** CC-004, CC-005, CC-006, CC-007, CC-011 y CC-013 hechos; CC-012 en curso; integración confirmada en producción. Backlog actualizado en [§8](#8-backlog-ajustado) y matriz de producción en [§10](#matriz-de-compatibilidad-en-producción).
+**Fecha:** 2026-12-10 · **Estado:** CC-004, CC-005, CC-006, CC-007 y CC-011 hechos; CC-012 y CC-013 en curso; integración confirmada en producción. Backlog actualizado en [§8](#8-backlog-ajustado) y matriz de producción en [§10](#matriz-de-compatibilidad-en-producción).
 **Base:** [Dev-AI-Team-Control-Center.md](Dev-AI-Team-Control-Center.md) (v0.1). **Decisión confirmada:** [adr/0001-control-center-integracion.md](adr/0001-control-center-integracion.md).
 
 > **Conclusión del descubrimiento (antes del despliegue):** gran parte del Control Center ya existe en la vista de estado (`estado.maxiar.dev`): la bandeja "Te espera", el Equipo, los Proyectos, los Deploys y el Presupuesto. Lo que falta es la **oficina** y la **observación de sesiones fuera del dispatcher**. Pixel Agents compila y pasa sus tests, y el modo standalone corre sin terminal. Pero su runtime admite **un solo provider** (Claude), así que mostrar las conversaciones de Canvas en la oficina exige un parche chico en el fork. La propuesta: no construir un shell React ni una API nueva, extender `estado`, sumar la oficina como servicio aparte y escribir el bridge de Canvas en Python, en este repo.
@@ -164,7 +164,7 @@ Las preguntas tal como se plantearon:
 
 ## 8. Backlog ajustado
 
-Estado al 2026-12-10, después de los PRs #50 a #57 y los parches 4 y 5 del fork. El orden sigue las dependencias; CC-010 sigue en P1 y CC-012 está en curso.
+Estado verificado al 2026-12-10: PRs #50, #52, #54 y #55 mergeados y parches 4 y 5 del fork integrados; PRs #56 y #57 abiertos, en revisión. El orden sigue las dependencias; CC-010 sigue en P1 y CC-012 y CC-013 están en curso. Un PR en revisión no cuenta como funcionalidad disponible en producción.
 
 | Issue | Objetivo | Cambio respecto del documento | Depende de |
 |---|---|---|---|
@@ -180,8 +180,8 @@ Estado al 2026-12-10, después de los PRs #50 a #57 y los parches 4 y 5 del fork
 | CC-009 | Inspector: detalle por conversación en `estado` (issue, rama, PR, enlace a Canvas) | **Hecho** 2026-12-10 (PR #40): última herramienta y enlaces en la tarjeta del puesto | — |
 | CC-010 | Historial de sesiones e intervenciones con estado propio (SQLite en `dispatcher-state`) | P1, solo si hace falta | MVP validado |
 | CC-011 | Despliegue, observabilidad (contadores del bridge) y rollback (`docs/`) | **Hecho (2026-12-10)**: contadores y logs del bridge, más [La oficina](../src/content/docs/guia/operacion.md#la-oficina) en la guía de operación ([PR #44](https://github.com/maxiar-org/ai-dev-team/pull/44)) | CC-008 |
-| CC-012 | Colector entre máquinas + acciones remotas autorizadas | **En curso**: primera acción autorizada, responder desde la oficina ([PR #52](https://github.com/maxiar-org/ai-dev-team/pull/52), [#54](https://github.com/maxiar-org/ai-dev-team/pull/54), [#57](https://github.com/maxiar-org/ai-dev-team/pull/57) y [fork #5](https://github.com/maxiar-org/pixel-agents/pull/5)). Falta el colector entre máquinas | MVP validado |
-| CC-013 | Robustez del bridge y del dispatcher | **Hecho (2026-12-10)**: el bridge detecta reinicios de la oficina aunque esta arranque después del bridge ([PR #55](https://github.com/maxiar-org/ai-dev-team/pull/55)); reintentos ante respuestas 5xx de GitHub ([PR #56](https://github.com/maxiar-org/ai-dev-team/pull/56)) | CC-008 |
+| CC-012 | Colector entre máquinas + acciones remotas autorizadas | **En curso**: primera acción autorizada, responder desde la oficina ([PR #52](https://github.com/maxiar-org/ai-dev-team/pull/52), [#54](https://github.com/maxiar-org/ai-dev-team/pull/54) y [fork #5](https://github.com/maxiar-org/pixel-agents/pull/5), mergeados). El [PR #57](https://github.com/maxiar-org/ai-dev-team/pull/57) sigue en revisión: conservar el apodo del puesto mientras espera respuesta está pendiente. Falta también el colector entre máquinas | MVP validado |
+| CC-013 | Robustez del bridge y del dispatcher | **En curso**: el bridge detecta reinicios de la oficina aunque esta arranque después del bridge ([PR #55](https://github.com/maxiar-org/ai-dev-team/pull/55), mergeado). El [PR #56](https://github.com/maxiar-org/ai-dev-team/pull/56) sigue en revisión: los reintentos ante respuestas 5xx de GitHub no están disponibles en producción | CC-008 |
 
 ## 9. Reproducir el baseline
 
