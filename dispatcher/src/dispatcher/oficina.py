@@ -36,12 +36,14 @@ class Tracked:
     """Lo que el bridge ya le contó a la oficina sobre una conversación."""
 
     cwd: str
+    key: str = ""  # el item de la tarea ("nikito#7")
     name: str = ""  # el apodo del puesto ("El Code"): la oficina lo muestra sobre la actividad
     since: str | None = None  # timestamp del último evento leído (Canvas filtra con >=)
     seen: set[str] = field(default_factory=set)  # ids de eventos ya procesados
     open_tools: set[str] = field(default_factory=set)
     resting: bool = False
     tools: int = 0  # herramientas que se le mostraron a la oficina
+    waiting: bool = False  # el agente frenó con una pregunta (needs:human): se queda hasta la respuesta
 
 
 class Bridge:
@@ -89,43 +91,75 @@ class Bridge:
 
     # ── Ciclo ──
 
-    def _active(self) -> dict[str, dict[str, Any]]:
+    def _state(self) -> tuple[dict[str, tuple[str, dict[str, Any]]], dict[str, str]]:
+        """Las tareas activas (conversación → (item, tarea)) y las preguntas sin responder (item → rol)."""
         if not self.state_path.exists():
-            return {}
+            return {}, {}
         data = json.loads(self.state_path.read_text(encoding="utf-8"))
-        return {t["conversation_id"]: t for t in data.get("active", {}).values()}
+        active = {t["conversation_id"]: (key, t) for key, t in data.get("active", {}).items()}
+        return active, dict(data.get("awaiting_answer", {}))
+
+    def _ask(self, session_id: str) -> None:
+        """La burbuja de "Waiting for input": el agente espera la respuesta de Eduardo en GitHub."""
+        self._send({"hook_event_name": "TurnEnd", "session_id": session_id, "awaiting_input": True})
 
     def run_once(self) -> None:
-        active = self._active()
+        active, awaiting = self._state()
         if self._office_restarted():
             log.info("La oficina se reinició: vuelvo a presentar %d conversación(es)", len(self.tracked))
             for conv_id, t in self.tracked.items():
                 t.open_tools.clear()
-                t.resting = False
+                t.resting = t.waiting
                 self._send({"hook_event_name": "SessionStart", "session_id": conv_id, "cwd": t.cwd})
+                if t.waiting:
+                    self._ask(conv_id)
 
         for conv_id in [c for c in self.tracked if c not in active]:
+            t = self.tracked[conv_id]
+            if t.key in awaiting:
+                if not t.waiting:
+                    # Terminó con una pregunta: el personaje se queda, esperando la respuesta.
+                    t.waiting = t.resting = True
+                    t.open_tools.clear()
+                    self._ask(conv_id)
+                    log.info("Pregunta %s (%s): espera la respuesta de Eduardo", t.key, conv_id[:8])
+                continue
             self._send({"hook_event_name": "SessionEnd", "session_id": conv_id, "reason": "task_finished"})
-            t = self.tracked.pop(conv_id)
+            self.tracked.pop(conv_id)
             log.info("Terminó %s (%s): %d herramienta(s)", conv_id[:8], t.cwd.rsplit("/", 1)[-1], t.tools)
 
-        for conv_id, task in active.items():
+        for conv_id, (key, task) in active.items():
             if conv_id not in self.tracked:
                 # El área de la oficina es el proyecto (repo), no la carpeta de la tarea.
                 slot = task.get("slot") or ""
-                t = self.tracked[conv_id] = Tracked(cwd=f"{self.projects_dir}/{task['repo']}",
+                t = self.tracked[conv_id] = Tracked(cwd=f"{self.projects_dir}/{task['repo']}", key=key,
                                                     name=agent_label(self.slot_names.get(slot, slot), task))
                 self._send({"hook_event_name": "SessionStart", "session_id": conv_id, "cwd": t.cwd})
 
-        if not self.tracked:
+        # Preguntas de antes de que arrancara el bridge: un personaje con el item, sin apodo.
+        shown = {t.key for t in self.tracked.values()}
+        for key, role in awaiting.items():
+            repo, _, number = key.rpartition("#")
+            if key in shown or not repo:
+                continue
+            session_id = f"pregunta-{repo}-{number}"
+            self.tracked[session_id] = Tracked(cwd=f"{self.projects_dir}/{repo}", key=key, waiting=True,
+                                               resting=True, name=agent_label("", {"number": number, "role": role}))
+            self._send({"hook_event_name": "SessionStart", "session_id": session_id, "cwd": f"{self.projects_dir}/{repo}"})
+            self._ask(session_id)
+
+        live = [c for c, t in self.tracked.items() if not t.waiting]
+        if not live:
             return
         try:
-            statuses = self._statuses(list(self.tracked))
+            statuses = self._statuses(live)
         except httpx.HTTPError as exc:
             self.counters["canvas_errors"] += 1
             log.warning("No pude leer el estado de las conversaciones: %s", exc)
             return
         for conv_id, t in self.tracked.items():
+            if t.waiting:
+                continue
             try:
                 self._sync_tools(conv_id, t)
             except httpx.HTTPError as exc:

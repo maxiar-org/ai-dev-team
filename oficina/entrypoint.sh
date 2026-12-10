@@ -18,10 +18,18 @@ const fs = require("fs");
 const file = process.argv[1];
 const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
 const s = (cfg.standalone ??= {});
+let changed = false;
 if (!s.areaMappings || Object.keys(s.areaMappings).length === 0) {
   s.areaMappings = JSON.parse(fs.readFileSync("/app/oficina/area-mappings.json", "utf8"));
-  fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
+  changed = true;
 }
+// Etiquetas siempre visibles: un agente que espera respuesta ("Waiting for input") no tiene burbuja
+// y sin esto solo se ve pasando el mouse. Si se apaga desde la UI, queda apagado.
+if (typeof s.alwaysShowLabels !== "boolean") {
+  s.alwaysShowLabels = true;
+  changed = true;
+}
+if (changed) fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
 ' "$dir/config.json"
 # Sin terminal: la oficina solo muestra. 0.0.0.0 dentro del contenedor; publicarla es cosa del túnel.
 # El token (que da permisos de escritura) queda en $dir/standalone-token: solo lo lee el bridge.

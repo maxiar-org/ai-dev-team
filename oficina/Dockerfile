@@ -1,7 +1,7 @@
 # Oficina del Control Center: Pixel Agents (fork maxiar-org/pixel-agents) en modo standalone,
 # sin terminal. La alimenta el bridge dispatcher.oficina con las conversaciones de Canvas.
 # Se fija por SHA del fork: actualizar PIXEL_SHA es un PR de este repo (docs/fork-patches.md del fork).
-ARG PIXEL_SHA=9891d9d1321df17919c1f6ae435eaecfad06064e
+ARG PIXEL_SHA=7ee9fa4ee8840dcc898e67f102fcc1b6b35250de
 
 FROM node:22-bookworm-slim AS build
 ARG PIXEL_SHA
