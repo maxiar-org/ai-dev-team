@@ -1,0 +1,201 @@
+"""Bridge Canvas → oficina (Pixel Agents): muestra las conversaciones del equipo como personajes.
+
+Corre aparte (python -m dispatcher.oficina) y solo lee: las tareas activas de state.json y los
+eventos de Canvas. Manda eventos normalizados a POST /api/hooks/openhands de la oficina, el provider
+`openhands` del fork maxiar-org/pixel-agents. Si la oficina se cae, el dispatcher no se entera.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+log = logging.getLogger("oficina")
+
+PROVIDER = "openhands"
+TOOL_EVENT = "ACPToolCallEvent"
+# Estados de Canvas en los que el agente no está trabajando: la oficina lo muestra en espera.
+RESTING = frozenset({"idle", "paused", "finished", "error", "stuck", "waiting_for_confirmation"})
+# Estados en los que el agente espera una decisión humana (no la tomamos nunca desde acá).
+AWAITING = frozenset({"waiting_for_confirmation"})
+
+
+@dataclass
+class Tracked:
+    """Lo que el bridge ya le contó a la oficina sobre una conversación."""
+
+    cwd: str
+    since: str | None = None  # timestamp del último evento leído (Canvas filtra con >=)
+    seen: set[str] = field(default_factory=set)  # ids de eventos ya procesados
+    open_tools: set[str] = field(default_factory=set)
+    resting: bool = False
+
+
+class Bridge:
+    def __init__(self, canvas: httpx.Client, office: httpx.Client, state_path: Path,
+                 projects_dir: str = "/projects", clock: Callable[[], float] = time.time):
+        self.canvas, self.office, self.state_path = canvas, office, state_path
+        self.projects_dir = projects_dir.rstrip("/")
+        self.clock = clock
+        self.tracked: dict[str, Tracked] = {}
+        self.office_pid: Any = None
+        self.counters = {"sent": 0, "send_errors": 0, "canvas_errors": 0}
+
+    # ── Oficina ──
+
+    def _send(self, event: dict[str, Any]) -> None:
+        try:
+            resp = self.office.post(f"/api/hooks/{PROVIDER}", json=event)
+            resp.raise_for_status()
+            self.counters["sent"] += 1
+        except httpx.HTTPError as exc:
+            self.counters["send_errors"] += 1
+            log.warning("La oficina no recibió %s de %s: %s", event["hook_event_name"], event["session_id"][:8], exc)
+
+    def _office_restarted(self) -> bool:
+        """True si la oficina arrancó de nuevo desde el último ciclo: hay que volver a presentarle todo."""
+        try:
+            pid = self.office.get("/api/health").json().get("pid")
+        except (httpx.HTTPError, ValueError):
+            return False
+        restarted = self.office_pid is not None and pid != self.office_pid
+        self.office_pid = pid
+        return restarted
+
+    # ── Ciclo ──
+
+    def _active(self) -> dict[str, dict[str, Any]]:
+        if not self.state_path.exists():
+            return {}
+        data = json.loads(self.state_path.read_text(encoding="utf-8"))
+        return {t["conversation_id"]: t for t in data.get("active", {}).values()}
+
+    def run_once(self) -> None:
+        active = self._active()
+        if self._office_restarted():
+            log.info("La oficina se reinició: vuelvo a presentar %d conversación(es)", len(self.tracked))
+            for conv_id, t in self.tracked.items():
+                t.open_tools.clear()
+                t.resting = False
+                self._send({"hook_event_name": "SessionStart", "session_id": conv_id, "cwd": t.cwd})
+
+        for conv_id in [c for c in self.tracked if c not in active]:
+            self._send({"hook_event_name": "SessionEnd", "session_id": conv_id, "reason": "task_finished"})
+            del self.tracked[conv_id]
+
+        for conv_id, task in active.items():
+            if conv_id not in self.tracked:
+                # El área de la oficina es el proyecto (repo), no la carpeta de la tarea.
+                t = self.tracked[conv_id] = Tracked(cwd=f"{self.projects_dir}/{task['repo']}")
+                self._send({"hook_event_name": "SessionStart", "session_id": conv_id, "cwd": t.cwd})
+
+        if not self.tracked:
+            return
+        try:
+            statuses = self._statuses(list(self.tracked))
+        except httpx.HTTPError as exc:
+            self.counters["canvas_errors"] += 1
+            log.warning("No pude leer el estado de las conversaciones: %s", exc)
+            return
+        for conv_id, t in self.tracked.items():
+            try:
+                self._sync_tools(conv_id, t)
+            except httpx.HTTPError as exc:
+                self.counters["canvas_errors"] += 1
+                log.warning("No pude leer los eventos de %s: %s", conv_id[:8], exc)
+                continue
+            status = statuses.get(conv_id)
+            if status in RESTING and not t.resting and not t.open_tools:
+                self._send({"hook_event_name": "TurnEnd", "session_id": conv_id,
+                            "awaiting_input": status in AWAITING})
+                t.resting = True
+
+    def _statuses(self, ids: list[str]) -> dict[str, str]:
+        resp = self.canvas.get("/api/conversations", params=[("ids", i) for i in ids])
+        resp.raise_for_status()
+        return {str(c["id"]).replace("-", ""): str(c.get("execution_status", "")) for c in resp.json() if c}
+
+    def _sync_tools(self, conv_id: str, t: Tracked) -> None:
+        page: str | None = None
+        while True:
+            # Canvas 1.24 no encuentra ACPToolCallEvent con el filtro `kind`: se filtra por fuente y acá.
+            params: dict[str, Any] = {"source": "agent", "sort_order": "TIMESTAMP", "limit": 100}
+            if t.since:
+                params["timestamp__gte"] = t.since
+            if page:
+                params["page_id"] = page
+            resp = self.canvas.get(f"/api/conversations/{conv_id}/events/search", params=params)
+            resp.raise_for_status()
+            data = resp.json()
+            for e in data.get("items", []):
+                self._tool_event(conv_id, t, e)
+            page = data.get("next_page_id")
+            if not page:
+                return
+
+    def _tool_event(self, conv_id: str, t: Tracked, e: dict[str, Any]) -> None:
+        event_id = e.get("id") or ""
+        if event_id in t.seen:
+            return  # timestamp__gte vuelve a traer el último evento del ciclo anterior
+        t.seen.add(event_id)
+        t.since = max(t.since or "", e.get("timestamp") or "") or None
+        if e.get("kind") != TOOL_EVENT:
+            return
+        tool_id, status = e.get("tool_call_id"), e.get("status")
+        if not tool_id:
+            return
+        if status == "in_progress" and tool_id not in t.open_tools:
+            self._tool_start(conv_id, t, tool_id, e)
+        elif status in ("completed", "failed"):
+            if tool_id not in t.open_tools:  # terminó antes de que lo viéramos empezar
+                self._tool_start(conv_id, t, tool_id, e)
+            self._send({"hook_event_name": "ToolEnd", "session_id": conv_id, "tool_id": tool_id})
+            t.open_tools.discard(tool_id)
+
+    def _tool_start(self, conv_id: str, t: Tracked, tool_id: str, e: dict[str, Any]) -> None:
+        # Solo el título (la línea de comando o el archivo): nunca la salida ni el contenido.
+        self._send({"hook_event_name": "ToolStart", "session_id": conv_id, "tool_id": tool_id,
+                    "tool_kind": e.get("tool_kind") or "other", "title": (e.get("title") or "")[:200]})
+        t.open_tools.add(tool_id)
+        t.resting = False
+
+
+def read_token(path: Path) -> str:
+    return path.read_text(encoding="utf-8").strip()
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    env = os.environ
+    canvas = httpx.Client(base_url=env.get("CANVAS_URL", "http://canvas:8000"), timeout=30,
+                          headers={"X-Session-API-Key": env["CANVAS_API_KEY"]})
+    token_path = Path(env.get("OFICINA_TOKEN_PATH", "/oficina/standalone-token"))
+    interval = float(env.get("OFICINA_INTERVAL", "5"))
+    bridge: Bridge | None = None
+    while True:
+        try:
+            if bridge is None:
+                # El token lo crea la oficina al primer arranque: hasta que exista, se espera.
+                office = httpx.Client(base_url=env.get("OFICINA_URL", "http://oficina:3100"), timeout=10,
+                                      headers={"Authorization": f"Bearer {read_token(token_path)}"})
+                bridge = Bridge(canvas, office, Path(env.get("STATE_PATH", "/state/state.json")),
+                                env.get("PROJECTS_DIR", "/projects"))
+                log.info("Bridge listo: Canvas → %s", office.base_url)
+            bridge.run_once()
+        except FileNotFoundError:
+            log.warning("Todavía no existe el token de la oficina en %s", token_path)
+        except Exception:
+            log.exception("Ciclo del bridge fallido")
+        time.sleep(interval)
+
+
+if __name__ == "__main__":
+    main()
