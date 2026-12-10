@@ -231,3 +231,9 @@ Solución temporal para el piloto: `cloudflared tunnel --url` desde la Mac, que 
 - **Pendiente:**
   - CC-005: áreas por repo y nombres de los puestos en la oficina;
   - CC-004: Claude de la Mac, con una oficina local por ahora.
+
+## 2026-12-10: Control Center, cierre de CC-007
+
+- **ADR definitivo y matriz de producción:** [ADR 0001](architecture/adr/0001-control-center-integracion.md) y [backlog del descubrimiento](architecture/control-center-discovery.md#8-backlog-ajustado) actualizados con el issue #49. Fork `integration` fijado en `9891d9d`, con tres parches: provider `openhands`, auditoría de dependencias y apodos por `agent_name`. Confirmado con `agent-playground#9` y `agent-playground#11`.
+- **CC-004, CC-005 y CC-011 hechos:** oficina local y hooks en la Mac (#46), áreas por repo (#43), apodos de puestos (#45 y #47), contadores, logs y guía de operación (#44). Resuelve los pendientes de la entrada anterior; CC-010 y CC-012 siguen en P1.
+- **Límite conocido:** al conectarte a mitad de una tarea podés ver «Idle» hasta la próxima herramienta. La oficina sigue siendo de solo lectura; las respuestas a `needs:human` van por GitHub.

@@ -1,9 +1,9 @@
 # Control Center: descubrimiento y evaluación técnica (Fase 0)
 
-**Fecha:** 2026-12-10 · **Estado:** CC-001 y CC-002 hechos; spike de CC-003 hecho contra Canvas real ([§10](#10-spike-cc-003-resultados)); CC-004 queda para la siguiente etapa.
-**Base:** [Dev-AI-Team-Control-Center.md](Dev-AI-Team-Control-Center.md) (v0.1). **Decisión propuesta:** [adr/0001-control-center-integracion.md](adr/0001-control-center-integracion.md).
+**Fecha:** 2026-12-10 · **Estado:** CC-004, CC-005, CC-007 y CC-011 hechos; integración confirmada en producción. Backlog actualizado en [§8](#8-backlog-ajustado) y matriz de producción en [§10](#matriz-de-compatibilidad-en-produccion).
+**Base:** [Dev-AI-Team-Control-Center.md](Dev-AI-Team-Control-Center.md) (v0.1). **Decisión confirmada:** [adr/0001-control-center-integracion.md](adr/0001-control-center-integracion.md).
 
-> **En corto:** gran parte del Control Center ya existe en la vista de estado (`estado.maxiar.dev`): la bandeja "Te espera", el Equipo, los Proyectos, los Deploys y el Presupuesto. Lo que falta es la **oficina** y la **observación de sesiones fuera del dispatcher**. Pixel Agents compila y pasa sus tests, y el modo standalone corre sin terminal. Pero su runtime admite **un solo provider** (Claude), así que mostrar las conversaciones de Canvas en la oficina exige un parche chico en el fork. La propuesta: no construir un shell React ni una API nueva, extender `estado`, sumar la oficina como servicio aparte y escribir el bridge de Canvas en Python, en este repo.
+> **Conclusión del descubrimiento (antes del despliegue):** gran parte del Control Center ya existe en la vista de estado (`estado.maxiar.dev`): la bandeja "Te espera", el Equipo, los Proyectos, los Deploys y el Presupuesto. Lo que falta es la **oficina** y la **observación de sesiones fuera del dispatcher**. Pixel Agents compila y pasa sus tests, y el modo standalone corre sin terminal. Pero su runtime admite **un solo provider** (Claude), así que mostrar las conversaciones de Canvas en la oficina exige un parche chico en el fork. La propuesta: no construir un shell React ni una API nueva, extender `estado`, sumar la oficina como servicio aparte y escribir el bridge de Canvas en Python, en este repo.
 
 ## 1. Inventario del sistema real (CC-001)
 
@@ -164,7 +164,7 @@ Las preguntas tal como se plantearon:
 
 ## 8. Backlog ajustado
 
-El orden sigue las dependencias. Se estima recién después del spike CC-003.
+Estado al 2026-12-10, después de los PRs #38 a #48. El orden sigue las dependencias; CC-010 y CC-012 siguen en P1.
 
 | Issue | Objetivo | Cambio respecto del documento | Depende de |
 |---|---|---|---|
@@ -172,14 +172,14 @@ El orden sigue las dependencias. Se estima recién después del spike CC-003.
 | CC-002 | Baseline + licencias | **Hecho** (§2.1) | — |
 | CC-002b | Verificar la licencia de los muebles y de la fuente | **Hecho** 2026-12-10: MIT y OFL (§2.1) | — |
 | CC-003 | Spike: fork + provider `openhands` mínimo + bridge Python (`dispatcher/oficina_bridge.py`) contra Canvas real | **Hecho** (§10): `dispatcher/oficina.py` y el parche 1 del fork | — |
-| CC-004 | Spike de Claude en la Mac: hooks de Pixel (consentimiento) → oficina; convivencia con los hooks existentes | Según P1/P4 | P1 |
-| CC-005 | Directories por repo (`/projects/<repo>-*` → área); el nombre del puesto como nombre del agente | Reemplaza "shell React + fachada de Office" | CC-003 |
+| CC-004 | Spike de Claude en la Mac: hooks de Pixel (consentimiento) → oficina; convivencia con los hooks existentes | **Hecho (2026-12-10)**: hooks de Pixel en la Mac de Eduardo y oficina local con `scripts/oficina-local.sh` ([PR #46](https://github.com/maxiar-org/ai-dev-team/pull/46)) | P1 |
+| CC-005 | Directories por repo (`/projects/<repo>-*` → área); el nombre del puesto como nombre del agente | **Hecho (2026-12-10)**: áreas por repo en `oficina/layout.json` y `oficina/area-mappings.json` ([PR #43](https://github.com/maxiar-org/ai-dev-team/pull/43)); apodo del puesto como nombre del personaje ([PR #45](https://github.com/maxiar-org/ai-dev-team/pull/45) y parche 3 del fork, desplegado con [#47](https://github.com/maxiar-org/ai-dev-team/pull/47)) | CC-003 |
 | CC-006 | GitHub: issue, PR y correlación | **Hecho** en `estado`; solo falta el enlace sesión ↔ item | — |
-| CC-007 | ADR definitivo + matriz de compatibilidad + sincronización con el parche real | — | CC-003 a CC-005 |
+| CC-007 | ADR definitivo + matriz de compatibilidad + sincronización con el parche real | **Hecho (2026-12-10)**: ADR y matriz contrastados con el fork desplegado ([issue #49](https://github.com/maxiar-org/ai-dev-team/issues/49)); la sincronización con un release posterior sigue pendiente de que exista (§6) | CC-003 a CC-005 |
 | CC-008 | Servicio `oficina` en el compose (`--no-terminal`, red interna, Access) + enlace en el encabezado de `estado` | **Hecho** 2026-12-10 (PR #38): `oficina.maxiar.dev` | — |
 | CC-009 | Inspector: detalle por conversación en `estado` (issue, rama, PR, enlace a Canvas) | **Hecho** 2026-12-10 (PR #40): última herramienta y enlaces en la tarjeta del puesto | — |
 | CC-010 | Historial de sesiones e intervenciones con estado propio (SQLite en `dispatcher-state`) | P1, solo si hace falta | MVP validado |
-| CC-011 | Despliegue, observabilidad (contadores del bridge) y rollback (`docs/`) | — | CC-008 |
+| CC-011 | Despliegue, observabilidad (contadores del bridge) y rollback (`docs/`) | **Hecho (2026-12-10)**: contadores y logs del bridge, más [La oficina](../src/content/docs/guia/operacion.md#la-oficina) en la guía de operación ([PR #44](https://github.com/maxiar-org/ai-dev-team/pull/44)) | CC-008 |
 | CC-012 | Collector entre máquinas + acciones remotas autorizadas | Sin cambios (P1) | MVP validado |
 
 ## 9. Reproducir el baseline
@@ -196,7 +196,9 @@ curl -s localhost:3199/api/health
 
 ## 10. Spike CC-003: resultados
 
-**Fork:** https://github.com/maxiar-org/pixel-agents. Ramas `upstream-main` y `integration` en v1.6.0 (`4dd14d6`). Parche 1 en `feature/openhands-provider`, en revisión en el [PR #1](https://github.com/maxiar-org/pixel-agents/pull/1), sin mergear.
+**Registro histórico del spike:** los resultados siguientes corresponden a la prueba inicial. El estado desplegado está en la matriz de producción y en el ADR definitivo.
+
+**Fork durante el spike:** https://github.com/maxiar-org/pixel-agents. Ramas `upstream-main` y `integration` en v1.6.0 (`4dd14d6`). Parche 1 en `feature/openhands-provider`, en revisión en el [PR #1](https://github.com/maxiar-org/pixel-agents/pull/1), sin mergear.
 
 **Hallazgo que achica el parche:** el upstream ya tiene una rama de adopción **hooks-only**, sin transcript, pensada para OpenCode/Copilot (`fileWatcher.ts`, `adoptExternalSessionFromHook`). El parche solo agrega:
 - el provider `openhands`;
@@ -227,21 +229,24 @@ En total, 3 archivos modificados (+~35 líneas) y 2 nuevos (provider y tests). N
 | Vista sin token | "View only": el personaje está en el escritorio y la tarjeta arriba a la derecha. Con un `ToolStart` de prueba (marcado FIXTURE), la tarjeta pasa a activo |
 | Tests | Fork: server 1064/1064 (9 nuevos) y webview 439/439. Dispatcher: 10 tests nuevos en `test_oficina.py`. La suite completa da 341 OK; el único fallo, `test_watchdog.py::test_missing_or_garbage_heartbeat_fails_cleanly`, ya fallaba antes de este cambio |
 
-**Lo que falta para dar por cerrada la Fase 0:**
-1. Ver una tarea **en vivo**, cuando el dispatcher tome la próxima. Requiere desplegar la oficina y el bridge en el mini-PC (CC-008).
-2. Revisar `ws` (`npm audit`) antes de publicar la oficina detrás de Access.
-3. Que Eduardo revise y apruebe el PR #1 del fork.
-4. Escribir el ADR definitivo con la matriz de compatibilidad (CC-007).
+**Pendientes al terminar el spike, resueltos al 2026-12-10:**
+1. Tarea en vivo: confirmada con `agent-playground#9` (§11), después del despliegue de CC-008.
+2. Auditoría de `ws`: incorporada como parche 2 del fork.
+3. Provider `openhands`: integrado en la rama `integration` que consume producción.
+4. ADR definitivo y matriz de compatibilidad: cerrados con CC-007 (issue #49).
 
-### Matriz de compatibilidad (spike)
+### Matriz de compatibilidad en producción
 
 | Componente | Versión |
 |---|---|
 | Pixel Agents upstream | v1.6.0 `4dd14d6` |
-| Fork | `feature/openhands-provider` `2c72cf2` (sin mergear a `integration`) |
-| Node / npm | v26.4.0 / 11.17.0 (upstream pide Node >= 20) |
-| OpenHands Agent Canvas | 1.24.0 (`ghcr.io/openhands/agent-canvas:1.24.0`) |
-| Contrato del bridge | Provider `openhands`, `protocolVersion` 1, 5 eventos (ver el encabezado de `openhands.ts`) |
+| Fork en producción | `maxiar-org/pixel-agents`, rama `integration`, `9891d9d` (`ARG PIXEL_SHA` en `oficina/Dockerfile`) |
+| Parches del fork | 1: provider `openhands` y ruteo por `providerId`; 2: auditoría de dependencias (`ws` vulnerable); 3: nombre del agente desde un provider push (`agent_name`). Detalle en [docs/fork-patches.md del fork](https://github.com/maxiar-org/pixel-agents/blob/9891d9d/docs/fork-patches.md) |
+| OpenHands Agent Canvas | 1.24.0 |
+| Contrato del bridge | Provider `openhands`, `protocolVersion` 1, 5 eventos (SessionStart, ToolStart, ToolEnd, TurnEnd, SessionEnd) con `agent_name` opcional |
+| Node | 20 o superior |
+
+Contrastada con `oficina/Dockerfile` y `dispatcher/src/dispatcher/oficina.py`: el SHA completo es `9891d9d1321df17919c1f6ae435eaecfad06064e` y la imagen usa Node 22, dentro del requisito de Node 20 o superior. `protocolVersion` 1 identifica al provider del fork; no es un campo que el bridge envíe en cada POST.
 
 ## 11. Prueba en vivo (2026-12-10)
 
@@ -256,6 +261,6 @@ Tarea de prueba [agent-playground#9](https://github.com/maxiar-org/agent-playgro
 - El bridge pasó 60 herramientas sin errores ni advertencias, y cada sesión cerró con `SessionEnd`.
 - El inspector de `estado` mostró "Hace 0 min: Ejecuta: test_countdown.sh…" con los enlaces al issue, la conversación y la oficina.
 - **Corregido (PR #41):** cada personaje aparecía unos segundos en reposo antes de su primera herramienta. Canvas muestra `idle` a una conversación recién creada, y el bridge lo tomaba como fin de turno.
-- **Pendiente para CC-005:**
-  - todos se sientan en las sillas libres, porque el layout por defecto no tiene áreas;
-  - el nombre que se ve es el del directorio (`agent-playground`), no el del puesto.
+- **Hallazgos de la prueba inicial, resueltos en CC-005:**
+  - el layout inicial no tenía áreas: se agregaron áreas por repo en el PR #43;
+  - el nombre inicial era el directorio (`agent-playground`): el PR #45 y el parche 3 del fork, desplegado con #47, agregaron el apodo del puesto. Se confirmó con la [prueba de apodos agent-playground#11](https://github.com/maxiar-org/agent-playground/issues/11).
