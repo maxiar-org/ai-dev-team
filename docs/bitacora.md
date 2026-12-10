@@ -213,3 +213,20 @@ Solución temporal para el piloto: `cloudflared tunnel --url` desde la Mac, que 
 - **A tener en cuenta los primeros días:** las filas de `metrics.csv` anteriores a la fase 5a no tienen puesto, así que los gráficos y el costo por proyecto se van llenando desde el 12 de octubre. Mientras tanto, todo el fijo se reparte entre los pocos proyectos con tareas registradas.
 - **Regla ruidosa de la fase 5a:** "menos de 20 % de uso → bajar de nivel" se dispara siempre, porque el uso se mide sobre 24 h. Revisarla con dos semanas de datos reales.
 - **Menores diferidos de la review final:** vencimientos contados en UTC, conteo de imágenes de puestos ya no configurados, URL de Coolify sin chequeo de esquema, una carrera rara en `/api/estado` mientras se genera un resumen, errores de GraphQL silenciosos, y el gráfico diario por día local contra la ventana móvil de las cifras.
+
+## Control Center, fase 0: la oficina (2026-12-10)
+
+- **Desplegada:** `oficina.maxiar.dev`, detrás de Access con la política "Solo Eduardo", en modo solo lectura. Es Pixel Agents desde el fork [maxiar-org/pixel-agents](https://github.com/maxiar-org/pixel-agents), fijado en `2c2b06c`, sin terminal.
+- **Bridge:** el servicio `oficina-bridge` (`dispatcher/oficina.py`) muestra cada conversación activa de Canvas como un personaje en el área de su repo. Solo lee. En `estado` hay un botón "Ver oficina" (`HEALTH_LINKS`).
+- **Diseño y decisiones:** `docs/architecture/` (propuesta, informe de descubrimiento y ADR 0001). Los parches del fork están en su `docs/fork-patches.md`: el provider `openhands` y `ws` 8.23.2.
+- **Lecciones:**
+  - La ruta del túnel tiene que quedar **antes** de `*.maxiar.dev`: gana la primera que coincide. Las rutas nuevas se agregan al final, así que después hay que arrastrarlas.
+  - Primero se crea la aplicación de Access y después la ruta, para que el hostname nunca quede expuesto.
+  - Para el bridge hubo que reconstruir la imagen del dispatcher (`docker compose build dispatcher`); el contenedor del dispatcher no se recreó.
+  - En el contenedor la oficina corre con PID 1: el bridge detecta un reinicio porque baja el uptime.
+  - En Canvas 1.24, `events/search?kind=ACPToolCallEvent` devuelve vacío: hay que filtrar por `source=agent`.
+- **Pendiente:**
+  - ver una tarea en vivo;
+  - CC-004: Claude de la Mac, con una oficina local por ahora;
+  - CC-009: inspector en `estado`;
+  - la licencia de los muebles y de la fuente (CC-002b).

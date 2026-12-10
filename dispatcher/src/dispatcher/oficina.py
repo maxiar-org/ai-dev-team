@@ -181,6 +181,7 @@ def read_token(path: Path) -> str:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # un request cada 5 s no es noticia
     env = os.environ
     canvas = httpx.Client(base_url=env.get("CANVAS_URL", "http://canvas:8000"), timeout=30,
                           headers={"X-Session-API-Key": env["CANVAS_API_KEY"]})
