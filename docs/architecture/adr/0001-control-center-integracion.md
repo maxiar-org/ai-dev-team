@@ -26,7 +26,7 @@ Pixel Agents v1.6.0 (`4dd14d6`) compila y pasa 1494 tests. El código es MIT. Pe
 
 - Hay que mantener un parche en archivos que el upstream toca en cada release (`agentRuntime.ts`, `hookEventHandler.ts`). Mitigación: un parche chico con tests, ramas `upstream-main` / `integration` / `sync/*`, y la propuesta al upstream.
 - Bus factor 1 en el upstream. Si el proyecto se abandona, el fork queda congelado y la oficina sigue funcionando. La reevaluación (Agent Office) se dispara solo si el fork deja de compilar con Node LTS.
-- La redistribución queda bloqueada hasta aclarar la licencia de los muebles y de la fuente.
+- Redistribuir exige conservar el aviso MIT y el de la Open Font License de la fuente. La licencia de los muebles y de la fuente se verificó el 2026-12-10 (CC-002b).
 
 ## Rollback
 

@@ -225,8 +225,9 @@ Solución temporal para el piloto: `cloudflared tunnel --url` desde la Mac, que 
   - Para el bridge hubo que reconstruir la imagen del dispatcher (`docker compose build dispatcher`); el contenedor del dispatcher no se recreó.
   - En el contenedor la oficina corre con PID 1: el bridge detecta un reinicio porque baja el uptime.
   - En Canvas 1.24, `events/search?kind=ACPToolCallEvent` devuelve vacío: hay que filtrar por `source=agent`.
+- **Inspector en `estado`** (CC-009, PR #40): la tarjeta del puesto que trabaja muestra la última herramienta del agente y enlaces al issue o PR, a la conversación en Canvas y a la oficina.
+- **Prueba en vivo:** agent-playground #9 pasó por dev (El Code), review (El Claudio) y QA (La Jeni) en unos 13 minutos. Cada uno se vio en la oficina como un personaje que entra, trabaja y se va. El reposo inicial que apareció al entrar se corrigió en el PR #41. Detalle en `docs/architecture/control-center-discovery.md` §11.
+- **Licencias** (CC-002b): los muebles son originales del upstream y quedan bajo el MIT; la fuente está bajo la Open Font License.
 - **Pendiente:**
-  - ver una tarea en vivo;
-  - CC-004: Claude de la Mac, con una oficina local por ahora;
-  - CC-009: inspector en `estado`;
-  - la licencia de los muebles y de la fuente (CC-002b).
+  - CC-005: áreas por repo y nombres de los puestos en la oficina;
+  - CC-004: Claude de la Mac, con una oficina local por ahora.

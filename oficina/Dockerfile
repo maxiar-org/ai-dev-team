@@ -25,6 +25,8 @@ RUN npm ci --omit=dev --omit=optional --ignore-scripts && npm cache clean --forc
 COPY --from=build /src/dist ./dist
 COPY --from=build /src/LICENSE ./LICENSE
 COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
+# Layout y áreas por repo que se siembran en el primer arranque (ver entrypoint.sh).
+COPY layout.json area-mappings.json /app/oficina/
 USER node
 EXPOSE 3100
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

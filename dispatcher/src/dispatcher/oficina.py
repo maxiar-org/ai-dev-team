@@ -41,6 +41,7 @@ class Tracked:
     seen: set[str] = field(default_factory=set)  # ids de eventos ya procesados
     open_tools: set[str] = field(default_factory=set)
     resting: bool = False
+    tools: int = 0  # herramientas que se le mostraron a la oficina
 
 
 class Bridge:
@@ -105,7 +106,8 @@ class Bridge:
 
         for conv_id in [c for c in self.tracked if c not in active]:
             self._send({"hook_event_name": "SessionEnd", "session_id": conv_id, "reason": "task_finished"})
-            del self.tracked[conv_id]
+            t = self.tracked.pop(conv_id)
+            log.info("Terminó %s (%s): %d herramienta(s)", conv_id[:8], t.cwd.rsplit("/", 1)[-1], t.tools)
 
         for conv_id, task in active.items():
             if conv_id not in self.tracked:
@@ -186,6 +188,7 @@ class Bridge:
                     "tool_kind": e.get("tool_kind") or "other", "title": (e.get("title") or "")[:200]})
         t.open_tools.add(tool_id)
         t.resting = False
+        t.tools += 1
 
 
 def slot_names(labels: dict[str, str]) -> dict[str, str]:
@@ -211,7 +214,9 @@ def main() -> None:
                           headers={"X-Session-API-Key": env["CANVAS_API_KEY"]})
     token_path = Path(env.get("OFICINA_TOKEN_PATH", "/oficina/standalone-token"))
     interval = float(env.get("OFICINA_INTERVAL", "5"))
+    report_every = float(env.get("OFICINA_REPORT_EVERY", "3600"))
     bridge: Bridge | None = None
+    last_report = time.time()
     while True:
         try:
             if bridge is None:
@@ -223,6 +228,9 @@ def main() -> None:
                                 slot_names=slot_names(parse_slot_labels(env, parse_slots(env))))
                 log.info("Bridge listo: Canvas → %s", office.base_url)
             bridge.run_once()
+            if time.time() - last_report >= report_every:
+                log.info("Contadores: %s · %d conversación(es) en la oficina", bridge.counters, len(bridge.tracked))
+                last_report = time.time()
         except FileNotFoundError:
             log.warning("Todavía no existe el token de la oficina en %s", token_path)
         except Exception:

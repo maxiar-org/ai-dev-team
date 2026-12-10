@@ -178,3 +178,12 @@ def test_events_carry_the_slot_nickname(state, office):
     names = {(e["session_id"], e["hook_event_name"]): e.get("agent_name") for e in sent(office)}
     assert names[(CONV, "SessionStart")] == "El Code" and names[(CONV, "ToolStart")] == "El Code"
     assert names[("otra", "SessionStart")] == "sin-apodo"  # sin apodo, el nombre del puesto
+
+
+def test_finished_session_logs_how_many_tools_it_showed(bridge, office, state, caplog):
+    mock_canvas(events=[tool("e1", "t1", "completed", "2026-12-10T04:00:00"), tool("e2", "t2", "in_progress", "2026-12-10T04:00:01")])
+    bridge.run_once()
+    state[1]({})
+    with caplog.at_level("INFO", logger="oficina"):
+        bridge.run_once()
+    assert "Terminó 6f1c2d3e (qr-generator): 2 herramienta(s)" in caplog.text
