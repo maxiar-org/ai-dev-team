@@ -275,6 +275,22 @@ def start_acciones(bridge: Bridge, env: Mapping[str, str]) -> None:
     log.info("Respuestas desde la oficina en %s:%d", host, port)
 
 
+def start_colector(bridge: Bridge, env: Mapping[str, str]):
+    """Las sesiones de Claude de la Mac (oficina_colector), solo si hay COLECTOR_TOKEN."""
+    token = env.get("COLECTOR_TOKEN", "")
+    if not token:
+        return None
+    from .oficina_colector import Colector, serve
+
+    colector = Colector(bridge._send)
+    # Solo en la red `publico`, por donde entra cloudflared (colector.maxiar.dev, con service token de Access).
+    host = socket.gethostbyname(env.get("COLECTOR_HOST", "colector-publico"))
+    port = int(env.get("COLECTOR_PORT", "8093"))
+    threading.Thread(target=serve(colector, token, host, port).serve_forever, daemon=True).start()
+    log.info("Colector de la Mac en %s:%d", host, port)
+    return colector
+
+
 def read_token(path: Path) -> str:
     return path.read_text(encoding="utf-8").strip()
 
@@ -289,6 +305,7 @@ def main() -> None:
     interval = float(env.get("OFICINA_INTERVAL", "5"))
     report_every = float(env.get("OFICINA_REPORT_EVERY", "3600"))
     bridge: Bridge | None = None
+    colector = None
     last_report = time.time()
     while True:
         try:
@@ -301,9 +318,11 @@ def main() -> None:
                                 slot_names=slot_names(parse_slot_labels(env, parse_slots(env))))
                 log.info("Bridge listo: Canvas → %s", office.base_url)
                 start_acciones(bridge, env)
+                colector = start_colector(bridge, env)
             bridge.run_once()
             if time.time() - last_report >= report_every:
-                log.info("Contadores: %s · %d conversación(es) en la oficina", bridge.counters, len(bridge.tracked))
+                log.info("Contadores: %s · %d conversación(es) en la oficina%s", bridge.counters, len(bridge.tracked),
+                         f" · colector: {colector.counters}" if colector else "")
                 last_report = time.time()
         except FileNotFoundError:
             log.warning("Todavía no existe el token de la oficina en %s", token_path)

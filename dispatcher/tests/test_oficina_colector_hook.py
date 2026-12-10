@@ -1,0 +1,80 @@
+"""El hook de la Mac (scripts/oficina-colector.py) y su instalador: la traducción y la instalación."""
+
+import importlib.util
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from dispatcher.oficina_colector import clean
+
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+spec = importlib.util.spec_from_file_location("hook", SCRIPTS / "oficina-colector.py")
+hook = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hook)
+
+
+def test_session_start_sends_only_the_folder_name():
+    event = hook.translate({"hook_event_name": "SessionStart", "session_id": "abc", "cwd": "/Users/eduardo/dev/nikito"})
+    assert event == {"hook_event_name": "SessionStart", "session_id": "mac-abc", "cwd": "/mac/nikito",
+                     "agent_name": "Eduardo · Claude"}
+    assert clean(event) is not None  # el colector lo acepta
+
+
+def test_tool_titles_never_carry_contents():
+    def start(tool, args):
+        return hook.translate({"hook_event_name": "PreToolUse", "session_id": "s", "tool_use_id": "tu1",
+                               "tool_name": tool, "tool_input": args})
+    assert start("Bash", {"command": "npm test\nrm -rf x"})["title"] == "npm test"
+    edit = start("Edit", {"file_path": "/a/b/secret.py", "old_string": "x", "new_string": "TOKEN=1"})
+    assert edit["title"] == "secret.py" and "TOKEN" not in json.dumps(edit)
+    assert start("WebFetch", {"url": "https://example.com/x?token=1"})["title"] == "example.com"
+    assert start("Grep", {"pattern": "def main"})["tool_kind"] == "search"
+    assert len(start("Bash", {"command": "x" * 500})["title"]) == 60
+    assert start("mcp__foo__bar", {"a": 1})["tool_kind"] == "other"
+    assert clean(edit) is not None
+
+
+def test_turns_and_ends():
+    base = {"session_id": "s"}
+    assert hook.translate({**base, "hook_event_name": "PostToolUse", "tool_use_id": "tu1"})["tool_id"] == "tu1"
+    assert hook.translate({**base, "hook_event_name": "Stop"})["awaiting_input"] is False
+    idle = hook.translate({**base, "hook_event_name": "Notification", "notification_type": "idle_prompt"})
+    assert idle["awaiting_input"] is True
+    assert hook.translate({**base, "hook_event_name": "Notification", "notification_type": "other"}) is None
+    assert hook.translate({**base, "hook_event_name": "SessionEnd", "reason": "logout"})["reason"] == "logout"
+    assert hook.translate({"hook_event_name": "Stop"}) is None  # sin sesión, nada
+
+
+def test_config_parsing(tmp_path):
+    path = tmp_path / "c.env"
+    assert hook.read_config(path) == {}
+    path.write_text('# comentario\nCOLECTOR_URL="https://colector.example"\nCOLECTOR_TOKEN=abc\n')
+    assert hook.read_config(path) == {"COLECTOR_URL": "https://colector.example", "COLECTOR_TOKEN": "abc"}
+
+
+def test_hook_without_config_exits_clean(tmp_path):
+    result = subprocess.run(["python3", str(SCRIPTS / "oficina-colector.py")], input='{"hook_event_name":"Stop",'
+                            '"session_id":"s"}', capture_output=True, text=True, env={**os.environ, "HOME": str(tmp_path)},
+                            timeout=10)
+    assert result.returncode == 0 and result.stdout == ""
+
+
+def test_installer_keeps_other_hooks_and_is_idempotent(tmp_path):
+    settings = tmp_path / ".claude" / "settings.json"
+    settings.parent.mkdir()
+    pixel = {"matcher": "", "hooks": [{"type": "command", "command": "node pixel.js", "timeout": 5}]}
+    settings.write_text(json.dumps({"model": "x", "hooks": {"PreToolUse": [pixel]}}))
+    env = {**os.environ, "HOME": str(tmp_path)}
+    for _ in range(2):
+        subprocess.run(["bash", str(SCRIPTS / "oficina-colector-install.sh")], env=env, check=True, capture_output=True)
+    data = json.loads(settings.read_text())
+    assert data["model"] == "x"
+    assert data["hooks"]["PreToolUse"][0] == pixel and len(data["hooks"]["PreToolUse"]) == 2
+    assert len(data["hooks"]["SessionEnd"]) == 1
+    assert (tmp_path / ".local/share/oficina-colector/oficina-colector.py").exists()
+
+    subprocess.run(["bash", str(SCRIPTS / "oficina-colector-install.sh"), "--uninstall"], env=env, check=True,
+                   capture_output=True)
+    assert json.loads(settings.read_text()) == {"model": "x", "hooks": {"PreToolUse": [pixel]}}
+    assert not (tmp_path / ".local/share/oficina-colector").exists()
