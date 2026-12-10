@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 import re
+import time
 from typing import Any
 from urllib.parse import quote
 
@@ -13,6 +14,37 @@ import httpx
 from .models import CLOSES_RE, Comment, Item
 
 REPO_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
+
+
+# Esperas entre intentos cuando GitHub falla de su lado (5xx o sin conexión): tres intentos en total.
+RETRY_WAITS = (1.0, 3.0)
+
+
+class RetryTransport(httpx.BaseTransport):
+    """Reintenta los errores del servidor de GitHub: un 500 suelto no debe trabar una tarea en needs:human.
+
+    Los 4xx no se reintentan (son errores nuestros o de permisos). Un POST que dio 5xx puede haberse
+    aplicado igual: en el peor caso queda un comentario repetido, que es mejor que una tarea trabada."""
+
+    def __init__(self, inner: httpx.BaseTransport | None = None, sleep: Callable[[float], None] = time.sleep):
+        self.inner = inner or httpx.HTTPTransport()
+        self.sleep = sleep
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        for wait in RETRY_WAITS:
+            try:
+                response = self.inner.handle_request(request)
+            except httpx.TransportError:
+                self.sleep(wait)
+                continue
+            if response.status_code < 500:
+                return response
+            response.close()
+            self.sleep(wait)
+        return self.inner.handle_request(request)
+
+    def close(self) -> None:
+        self.inner.close()
 
 
 def _sub_issues(summary: dict | None) -> tuple[int, int] | None:
@@ -27,11 +59,13 @@ class GitHubClient:
         org: str,
         http: httpx.Client | None = None,
         base_url: str = "https://api.github.com",
+        sleep: Callable[[float], None] = time.sleep,
     ):
         self.org = org
         self.http = http or httpx.Client(
             base_url=base_url,
             timeout=30,
+            transport=RetryTransport(sleep=sleep),
             headers={
                 "Authorization": f"Bearer {token}",
                 "Accept": "application/vnd.github+json",

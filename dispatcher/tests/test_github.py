@@ -16,7 +16,7 @@ def route(method, path):
 
 @pytest.fixture
 def gh():
-    return GitHubClient("tok", "maxiar-org")
+    return GitHubClient("tok", "maxiar-org", sleep=lambda s: None)  # los reintentos no esperan en los tests
 
 
 @respx.mock
@@ -201,3 +201,31 @@ def test_repo_projects_lists_open_views_in_one_query(gh):
         "nikito": [{"title": "NIKITO Roadmap", "url": "https://github.com/orgs/maxiar-org/projects/3"}], "qr": []}
     body = json.loads(r.calls.last.request.content)
     assert body["variables"] == {"org": "maxiar-org"} and "mal nombre" not in body["query"] and r.call_count == 1
+
+
+@respx.mock
+def test_server_errors_are_retried_before_giving_up():
+    """Pasó en agent-playground#14: GitHub dio 500 justo al cerrar la QA y la tarea quedó en needs:human."""
+    waits = []
+    gh = GitHubClient("tok", "maxiar-org", sleep=waits.append)
+    flaky = route("DELETE", "/issues/14/labels/agent:qa").mock(
+        side_effect=[httpx.Response(500), httpx.Response(502), httpx.Response(200, json=[])])
+    gh.remove_label("qr", 14, "agent:qa")
+    assert flaky.call_count == 3 and waits == [1.0, 3.0]
+
+
+@respx.mock
+def test_persistent_server_errors_still_fail():
+    gh = GitHubClient("tok", "maxiar-org", sleep=lambda s: None)
+    route("POST", "/issues/14/labels").mock(return_value=httpx.Response(500))
+    with pytest.raises(httpx.HTTPStatusError):
+        gh.add_labels("qr", 14, ["agent:review"])
+
+
+@respx.mock
+def test_client_errors_are_not_retried():
+    gh = GitHubClient("tok", "maxiar-org", sleep=lambda s: None)
+    denied = route("POST", "/issues/14/labels").mock(return_value=httpx.Response(422))
+    with pytest.raises(httpx.HTTPStatusError):
+        gh.add_labels("qr", 14, ["agent:review"])
+    assert denied.call_count == 1
