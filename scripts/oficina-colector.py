@@ -79,6 +79,9 @@ def translate(raw: dict[str, Any]) -> dict[str, Any] | None:
         return {"hook_event_name": "TurnEnd", "awaiting_input": False, **base}
     if name == "Notification" and raw.get("notification_type") == "idle_prompt":
         return {"hook_event_name": "TurnEnd", "awaiting_input": True, **base}
+    if name == "Notification" and raw.get("notification_type") == "permission_prompt":
+        # Una herramienta espera que Eduardo la apruebe: el personaje muestra "Needs approval".
+        return {"hook_event_name": "PermissionRequest", **base}
     if name == "SessionEnd":
         return {"hook_event_name": "SessionEnd", "reason": str(raw.get("reason") or "exit")[:40], **base}
     return None
