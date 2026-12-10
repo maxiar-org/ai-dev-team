@@ -157,3 +157,24 @@ def test_new_idle_conversation_is_not_a_turn_end_until_it_works(bridge, office):
     mock_canvas(status="idle", events=[tool("e1", "t1", "completed", "2026-12-10T04:00:00")])
     bridge.run_once()
     assert [e["hook_event_name"] for e in sent(office)][-1] == "TurnEnd"
+
+
+def test_slot_names_come_from_the_bold_part_of_the_label():
+    from dispatcher.oficina import slot_names
+    assert slot_names({"codex-senior": "*El Code*: Codex Pro · dev S/M", "gemini": "La Jeni: Gemini Pro",
+                       "otro": "   "}) == {"codex-senior": "El Code", "gemini": "La Jeni"}
+
+
+def test_events_carry_the_slot_nickname(state, office):
+    state[1]({"qr-generator#39": {"repo": "qr-generator", "conversation_id": CONV, "slot": "codex-senior"},
+              "qr-generator#40": {"repo": "qr-generator", "conversation_id": "otra", "slot": "sin-apodo"}})
+    canvas = httpx.Client(base_url="http://canvas:8000")
+    bridge = Bridge(canvas, httpx.Client(base_url="http://oficina:3100"), state[0], slot_names={"codex-senior": "El Code"})
+    respx.get("http://canvas:8000/api/conversations").respond(json=[{"id": CONV_DASHED, "execution_status": "running"}])
+    respx.get(f"http://canvas:8000/api/conversations/{CONV}/events/search").respond(
+        json={"items": [tool("e1", "t1", "in_progress", "2026-12-10T04:00:00")], "next_page_id": None})
+    respx.get("http://canvas:8000/api/conversations/otra/events/search").respond(json={"items": [], "next_page_id": None})
+    bridge.run_once()
+    names = {(e["session_id"], e["hook_event_name"]): e.get("agent_name") for e in sent(office)}
+    assert names[(CONV, "SessionStart")] == "El Code" and names[(CONV, "ToolStart")] == "El Code"
+    assert names[("otra", "SessionStart")] == "sin-apodo"  # sin apodo, el nombre del puesto
