@@ -82,8 +82,9 @@ flowchart LR
   nunca toca GitHub ni Canvas.
 
 **Qué muestra cada personaje** (pasando el mouse): el apodo del puesto y la tarea (`El Code · #11 dev`), la
-última herramienta (`Running: flutter test`) y el repo. La oficina es de solo lectura: para responderle a un
-agente, usá GitHub (ver "Cuando un agente pregunta" en el flujo del equipo).
+última herramienta (`Running: flutter test`) y el repo. Si el agente frenó con una pregunta (`needs:human`), el
+personaje se queda sentado con la burbuja **Waiting for input** hasta que respondas en GitHub y saques el label
+(ver "Cuando un agente pregunta" en el flujo del equipo). La oficina es de solo lectura.
 
 **Cómo ver si anda**:
 

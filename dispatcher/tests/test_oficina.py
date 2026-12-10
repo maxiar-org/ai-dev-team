@@ -19,8 +19,8 @@ def tool(event_id, tool_id, status, ts, kind="execute", title="gh pr view 39"):
 def state(tmp_path):
     path = tmp_path / "state.json"
 
-    def write(active):
-        path.write_text(json.dumps({"active": active}))
+    def write(active, awaiting=None):
+        path.write_text(json.dumps({"active": active, "awaiting_answer": awaiting or {}}))
 
     write({"qr-generator#39": {"repo": "qr-generator", "conversation_id": CONV}})
     return path, write
@@ -188,3 +188,47 @@ def test_finished_session_logs_how_many_tools_it_showed(bridge, office, state, c
     with caplog.at_level("INFO", logger="oficina"):
         bridge.run_once()
     assert "Terminó 6f1c2d3e (qr-generator): 2 herramienta(s)" in caplog.text
+
+
+def events_of(route, session):
+    return [(e["hook_event_name"], e.get("awaiting_input"), e.get("agent_name")) for e in sent(route)
+            if e["session_id"] == session]
+
+
+def test_agent_that_asks_stays_waiting_until_answered(state, office):
+    state[1]({"qr-generator#39": {"repo": "qr-generator", "number": 39, "role": "dev", "conversation_id": CONV,
+                                  "slot": "codex-senior"}})
+    bridge = Bridge(httpx.Client(base_url="http://canvas:8000"), httpx.Client(base_url="http://oficina:3100"),
+                    state[0], slot_names={"codex-senior": "El Code"})
+    mock_canvas(events=[tool("e1", "t1", "completed", "2026-12-10T04:00:00")])
+    bridge.run_once()
+    # Terminó con needs:human: el dispatcher la saca de active y la anota en awaiting_answer.
+    state[1]({}, {"qr-generator#39": "dev"})
+    bridge.run_once()
+    bridge.run_once()  # sigue esperando: no se repite nada
+    assert events_of(office, CONV)[-1] == ("TurnEnd", True, "El Code · #39 dev")
+    assert [e[0] for e in events_of(office, CONV)].count("TurnEnd") == 1
+    assert "SessionEnd" not in [e[0] for e in events_of(office, CONV)]
+
+    state[1]({}, {})  # Eduardo respondió: el dispatcher la retoma (o se cerró)
+    bridge.run_once()
+    assert events_of(office, CONV)[-1][0] == "SessionEnd"
+
+
+def test_question_from_before_the_bridge_started_gets_a_character(state, office):
+    state[1]({}, {"agent-playground#11": "dev"})
+    bridge = Bridge(httpx.Client(base_url="http://canvas:8000"), httpx.Client(base_url="http://oficina:3100"), state[0])
+    bridge.run_once()
+    session = "pregunta-agent-playground-11"
+    assert [e["cwd"] for e in sent(office) if e["hook_event_name"] == "SessionStart"] == ["/projects/agent-playground"]
+    assert events_of(office, session) == [("SessionStart", None, "#11 dev"), ("TurnEnd", True, "#11 dev")]
+
+
+def test_office_restart_brings_back_the_waiting_characters(state, office):
+    state[1]({}, {"agent-playground#11": "dev"})
+    bridge = Bridge(httpx.Client(base_url="http://canvas:8000"), httpx.Client(base_url="http://oficina:3100"), state[0])
+    bridge.run_once()
+    respx.get("http://oficina:3100/api/health").respond(json={"pid": 1, "uptime": 5})
+    bridge.run_once()
+    assert [e[0] for e in events_of(office, "pregunta-agent-playground-11")] == [
+        "SessionStart", "TurnEnd", "SessionStart", "TurnEnd"]
