@@ -236,7 +236,11 @@ def _team(view: View) -> str:
             f'<span class="slot-bar" style="background:var(--c-{s["engine"]})"></span><div><div class="mono">{escape(s["name"])}</div>'
             f'<div class="muted">{_label(s["label"])}</div></div></div><span class="status">{badge}{escape(s["status_text"])}</span></div>'
             f'<div class="ink2" style="font-size:13px">{escape(s["detail"])}</div>'
-            f'<div>{strip_html(s["cells"], s["engine"], aria)}<div class="strip-axis"><span>hace 24 h</span><span>ahora</span></div></div>'
+            + (f'<div class="mono muted" style="font-size:12px;overflow-wrap:anywhere">{escape(s["activity"])}</div>'
+               if s.get("activity") else "")
+            + (f'<div class="links">{"".join(f"<span>{_a(x["url"], x["title"])}</span>" for x in s["links"])}</div>'
+               if s.get("links") else "")
+            + f'<div>{strip_html(s["cells"], s["engine"], aria)}<div class="strip-axis"><span>hace 24 h</span><span>ahora</span></div></div>'
             f'<div class="nums"><div class="num"><b>{s["tasks"]}</b><span>tareas en 24 h</span></div>'
             f'<div class="num"><b>{fmt_hours(s["hours"])}</b><span>trabajando</span></div>'
             f'<div class="num"><b>{fmt_hours(s["exhausted"])}</b><span>sin cupo</span></div></div>'

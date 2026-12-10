@@ -238,3 +238,28 @@ def test_page_survives_garbled_metric_rows():
     merged = [{"repo": "qr", "number": 9, "closes": 1, "created_at": ts(3), "merged_at": ts(1)}]
     v = build_view(Snapshot(now=NOW, slots=SLOTS3, metrics=rows, merged=merged))
     assert v.budget["7"]["images"] == 0 and len(v.slots) == 3
+
+
+def test_working_slot_card_shows_activity_and_inspector_links():
+    stamp = datetime.fromtimestamp(NOW - 180, tz=timezone.utc).replace(tzinfo=None).isoformat()
+    conv = "6f1c2d3e000040008000000000000001"
+    snap = Snapshot(now=NOW, slots=SLOTS3, tz="UTC", org="maxiar-org",
+                    active={"qr#6": {"role": "review", "kind": "pr", "slot": "claude-senior", "started_at": NOW - 120,
+                                     "conversation_id": conv}},
+                    activity={"qr#6": {"title": "Read pubspec.yaml\nmás", "tool_kind": "read", "status": "completed",
+                                       "timestamp": stamp}},
+                    health_links={"canvas": "https://canvas.maxiar.dev/", "oficina": "https://oficina.maxiar.dev"})
+    cards = {c["name"]: c for c in build_view(snap).slots}
+    assert cards["claude-senior"]["activity"] == "Hace 3 min: Lee: Read pubspec.yaml"
+    assert cards["claude-senior"]["links"] == [
+        {"title": "PR #6", "url": "https://github.com/maxiar-org/qr/pull/6"},
+        {"title": "Conversación", "url": "https://canvas.maxiar.dev/canvas/conversations/6f1c2d3e-0000-4000-8000-000000000001"},
+        {"title": "Oficina", "url": "https://oficina.maxiar.dev"}]
+    assert cards["codex-senior"]["activity"] == "" and cards["codex-senior"]["links"] == []
+
+
+def test_activity_text_running_unknown_and_unparseable():
+    from dispatcher.view import _activity_text
+    assert _activity_text({"title": "flutter test", "tool_kind": "execute", "status": "in_progress"}, NOW) == "Ahora: Ejecuta: flutter test"
+    assert _activity_text({"title": "", "tool_kind": "raro", "status": "completed", "timestamp": "?"}, NOW) == "Último: Trabaja"
+    assert _activity_text(None, NOW) == ""

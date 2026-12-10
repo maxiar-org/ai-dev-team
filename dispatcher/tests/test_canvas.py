@@ -139,3 +139,23 @@ def test_count_tool_calls_pages_and_counts_distinct_completed_calls(canvas):
         ], "next_page_id": None}),
     ]
     assert canvas.count_tool_calls(ID1, "generate_image") == 2
+
+
+@respx.mock
+def test_last_tool_call_returns_newest_tool_of_the_agent(canvas):
+    search = route("GET", f"/api/conversations/{ID1}/events/search").respond(json={"items": [
+        {"kind": "MessageEvent", "source": "agent"},
+        {"kind": "ACPToolCallEvent", "title": "flutter test", "tool_kind": "execute", "status": "in_progress",
+         "timestamp": "2026-12-10T12:00:00"},
+        {"kind": "ACPToolCallEvent", "title": "viejo", "tool_kind": "read", "status": "completed"},
+    ]})
+    assert canvas.last_tool_call(ID1) == {"title": "flutter test", "tool_kind": "execute", "status": "in_progress",
+                                          "timestamp": "2026-12-10T12:00:00"}
+    params = search.calls.last.request.url.params
+    assert params["source"] == "agent" and params["sort_order"] == "TIMESTAMP_DESC"
+
+
+@respx.mock
+def test_last_tool_call_is_none_without_tools(canvas):
+    route("GET", f"/api/conversations/{ID1}/events/search").respond(json={"items": [{"kind": "MessageEvent"}]})
+    assert canvas.last_tool_call(ID1) is None

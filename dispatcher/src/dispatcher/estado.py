@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
+from .canvas import CanvasClient
 from .config import DEFAULT_SLOTS, parse_slot_costs, parse_slot_labels, parse_slots
 from .coolify import CoolifyClient
 from .github import GitHubClient
@@ -34,7 +35,8 @@ class Collector:
     def __init__(self, github, coolify, repos, org, bot_login, ops_repo, state_path: Path, metrics_path: Path,
                  checker: Callable[[], list], expiries: dict, resumen=None, limits_path: Path | None = None,
                  slots=DEFAULT_SLOTS, slot_costs=None, slot_labels=None, image_usd: float = 0.04,
-                 tz: str = "America/Argentina/Buenos_Aires", search_every: float = 600, health_links=None):
+                 tz: str = "America/Argentina/Buenos_Aires", search_every: float = 600, health_links=None,
+                 canvas=None):
         self.github, self.coolify, self.repos, self.org = github, coolify, repos, org
         self.bot_login, self.ops_repo = bot_login, ops_repo
         self.state_path, self.metrics_path, self.checker, self.expiries = state_path, metrics_path, checker, expiries
@@ -43,6 +45,7 @@ class Collector:
         self.slot_costs, self.slot_labels = dict(slot_costs or {}), dict(slot_labels or {})
         self.search_every = search_every
         self.health_links = dict(health_links or {})
+        self.canvas = canvas  # CanvasClient: la última herramienta de cada tarea activa (inspector)
         self._period: tuple[float, list, list] | None = None  # (cuándo, cerrados, mergeados): búsquedas de GitHub cacheadas
         self._views: tuple[float, dict] | None = None  # (cuándo, vistas de Projects por repo)
 
@@ -106,6 +109,16 @@ class Collector:
                 snap.active = data.get("active", {})
                 snap.exhausted = {k: float(v) for k, v in data.get("slot_exhausted_until", {}).items()}
 
+        def actividad() -> None:
+            if self.canvas is None:
+                return
+            for key, task in snap.active.items():
+                conv = task.get("conversation_id")
+                if conv:
+                    last = self.canvas.last_tool_call(conv)
+                    if last:
+                        snap.activity[key] = last
+
         def coolify() -> None:
             if self.coolify is not None:
                 snap.apps = self.coolify.apps()
@@ -141,6 +154,7 @@ class Collector:
 
         section("github", github)
         section("dispatcher", dispatcher)
+        section("actividad", actividad)
         section("coolify", coolify)
         section("salud", salud)
         section("consumo", consumo)
@@ -313,6 +327,7 @@ def main() -> None:
         image_usd=float(env.get("GEMINI_IMAGE_USD", "").strip() or 0.04),
         tz=env.get("ESTADO_TZ", "").strip() or "America/Argentina/Buenos_Aires",
         health_links=parse_health_links(env.get("HEALTH_LINKS", "")),
+        canvas=CanvasClient(env.get("CANVAS_URL", "http://canvas:8000"), env["CANVAS_API_KEY"]),
     )
     page = Page()
     interval = int(env.get("ESTADO_INTERVAL", "60"))
