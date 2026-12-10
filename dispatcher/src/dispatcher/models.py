@@ -8,7 +8,7 @@ from typing import Literal, Union
 
 Kind = Literal["issue", "pr"]
 Role = Literal["dev", "review", "fix", "qa", "docs"]
-Trigger = Literal["label", "comment", "conflict"]
+Trigger = Literal["label", "comment", "conflict", "resume"]
 
 MENTION = "@openhands"
 LABEL_DEV = "agent:dev"
