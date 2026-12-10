@@ -158,10 +158,15 @@ services:
     networks:
       publico:
       oficina:
+    environment:
+      # Responder desde la oficina (parche 5 del fork): el servidor reenvía al bridge con este token.
+      PIXEL_ACTIONS_URL: http://bridge-oficina:8092
+      PIXEL_ACTIONS_TOKEN: ${OFICINA_ACCIONES_TOKEN:-}
     volumes:
       - oficina-home:/home/node  # layout, configuración y el token del bridge (~/.pixel-agents)
 
-  # Bridge Canvas → oficina (dispatcher/oficina.py): solo lee state.json y los eventos de Canvas.
+  # Bridge Canvas → oficina (dispatcher/oficina.py): lee state.json y los eventos de Canvas. Su única
+  # escritura es responder desde la oficina (oficina_acciones.py): comenta y saca needs:human en GitHub.
   oficina-bridge:
     image: ai-dev-team-dispatcher
     pull_policy: never  # la construye el servicio dispatcher
@@ -170,11 +175,19 @@ services:
       - oficina
     entrypoint: ["python", "-m", "dispatcher.oficina"]
     user: "1000:1000"  # el usuario node de la oficina: el token es suyo (0600)
-    networks: [default, oficina]
+    networks:
+      default:
+      oficina:
+        aliases: [bridge-oficina]  # las respuestas desde la oficina escuchan solo en esta IP (:8092)
     environment:
       CANVAS_URL: http://canvas:8000
       CANVAS_API_KEY: ${CANVAS_API_KEY}
       OFICINA_URL: http://oficina:3100
+      # Responder desde la oficina: sin OFICINA_ACCIONES_TOKEN el bridge solo lee.
+      OFICINA_ACCIONES_TOKEN: ${OFICINA_ACCIONES_TOKEN:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN}
+      GITHUB_ORG: ${GITHUB_ORG:-maxiar-org}
+      BOT_LOGIN: ${BOT_LOGIN:-maxiar-ai-dev-team-bot}
       OFICINA_TOKEN_PATH: /oficina/.pixel-agents/standalone-token
       STATE_PATH: /state/state.json
       # El apodo de cada puesto (la parte en negrita de SLOT_LABEL_*) es el nombre del personaje.

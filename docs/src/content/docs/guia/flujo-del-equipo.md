@@ -54,6 +54,8 @@ deja el trabajo parcial en un PR en borrador. Tenés dos formas de destrabarlo:
 - **Responder y sacar `needs:human`.** El dispatcher recuerda que ese agente frenó con una pregunta y, cuando el label
   desaparece, retoma la tarea con el mismo rol: el agente lee tus comentarios nuevos, sigue y marca el PR listo. Desde
   ahí el PR pasa a review como siempre.
+- **Responder desde la oficina.** Clic en el personaje que espera, escribís y **Answer**: hace lo mismo que el punto
+  anterior (comenta y saca el label). Ver "La oficina" en Operación.
 - **Responder con `@openhands ...`.** Arranca enseguida con tu comentario como instrucción (y saca `needs:human`).
 
 Ejemplo: en `agent-playground#11` el dev preguntó si "ver los apodos en la oficina" era parte del PR. Alcanza con

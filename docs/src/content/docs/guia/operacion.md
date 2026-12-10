@@ -84,7 +84,14 @@ flowchart LR
 **Qué muestra cada personaje** (pasando el mouse): el apodo del puesto y la tarea (`El Code · #11 dev`), la
 última herramienta (`Running: flutter test`) y el repo. Si el agente frenó con una pregunta (`needs:human`), el
 personaje se queda sentado con la burbuja **Waiting for input** hasta que respondas en GitHub y saques el label
-(ver "Cuando un agente pregunta" en el flujo del equipo). La oficina es de solo lectura.
+(ver "Cuando un agente pregunta" en el flujo del equipo).
+
+**Responder desde la oficina:** hacé clic en el personaje que espera. El panel muestra la pregunta del agente, un
+enlace al issue y un cuadro para responder. **Answer** publica tu respuesta como comentario del bot ("Respuesta de
+Eduardo (desde la oficina)") y saca `needs:human`; el dispatcher retoma la tarea en el ciclo siguiente. Es la única
+escritura de la oficina: la hace `oficina-bridge` con el token del bot, y solo funciona con
+`OFICINA_ACCIONES_TOKEN` en el `.env` (sin esa variable, la oficina es de solo lectura). El resto (hablarle a una
+conversación de Canvas, pausarla) sigue sin existir.
 
 **Cómo ver si anda**:
 
