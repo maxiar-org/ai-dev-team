@@ -11,7 +11,7 @@ Pixel Agents v1.6.0 (`4dd14d6`) compila y pasa 1494 tests. El código es MIT. Pe
 
 ## Decisión
 
-1. **Opción A, con alcance mínimo.** Fork `maxiar-org/pixel-agents` fijado por SHA, con cinco parches documentados en «Consecuencias en producción». El primero agrega ruteo de eventos por `providerId` y un provider `openhands` sin instalación de hooks. Para la adopción sin transcript se usa la rama hooks-only que ya trae el upstream ([PR #1](https://github.com/maxiar-org/pixel-agents/pull/1)). Se propone al upstream como provider genérico.
+1. **Opción A, con alcance mínimo.** Fork `maxiar-org/pixel-agents` fijado por SHA, con seis parches documentados en «Consecuencias en producción». El primero agrega ruteo de eventos por `providerId` y un provider `openhands` sin instalación de hooks. Para la adopción sin transcript se usa la rama hooks-only que ya trae el upstream ([PR #1](https://github.com/maxiar-org/pixel-agents/pull/1)). Se propone al upstream como provider genérico.
 2. **El bridge vive en este repo, en Python:** hace polling de `events/search` de las conversaciones activas (`state.json`) y POST autenticado a `/api/hooks/openhands`. No escribe en Canvas. Su única escritura en GitHub es responder la pregunta de un agente, mediante las acciones opcionales de `oficina_acciones.py`.
 3. **Sin shell React ni API general del Control Center.** La oficina es un servicio aparte (`--no-terminal`, red interna, Cloudflare Access), enlazado desde `estado`. Projects, GitHub, Inbox e Inspector se extienden en `estado`. La oficina suma únicamente las rutas de acciones para consultar y responder preguntas.
 4. **Sin base de datos en el MVP.** GitHub sigue como autoridad del trabajo, Canvas de la ejecución y Pixel del layout y lo visual.
@@ -24,13 +24,13 @@ Pixel Agents v1.6.0 (`4dd14d6`) compila y pasa 1494 tests. El código es MIT. Pe
 
 ## Consecuencias
 
-- Hay que mantener los cinco parches del fork, incluidos cambios en archivos que el upstream toca en cada release (`agentRuntime.ts`, `hookEventHandler.ts`). Mitigación: parches chicos con tests, ramas `upstream-main` / `integration` / `sync/*`, y la propuesta al upstream.
+- Hay que mantener los seis parches del fork, incluidos cambios en archivos que el upstream toca en cada release (`agentRuntime.ts`, `hookEventHandler.ts`). Mitigación: parches chicos con tests, ramas `upstream-main` / `integration` / `sync/*`, y la propuesta al upstream.
 - Bus factor 1 en el upstream. Si el proyecto se abandona, el fork queda congelado y la oficina sigue funcionando. La reevaluación (Agent Office) se dispara solo si el fork deja de compilar con Node LTS.
 - Redistribuir exige conservar el aviso MIT y el de la Open Font License de la fuente. La licencia de los muebles y de la fuente se verificó el 2026-12-10 (CC-002b).
 
 ## Consecuencias en producción
 
-El fork lleva **cinco parches**, registrados en [docs/fork-patches.md](https://github.com/maxiar-org/pixel-agents/blob/6ec9058/docs/fork-patches.md):
+El fork lleva **seis parches**, registrados en [docs/fork-patches.md](https://github.com/maxiar-org/pixel-agents/blob/6195dd5/docs/fork-patches.md):
 
 1. **Provider `openhands` y ruteo por `providerId`.** El upstream procesaba todos los eventos con el provider de Claude. Canvas corre en otro servidor y no genera un transcript local: este parche permite adoptar sus sesiones por eventos push, usando la ruta hooks-only existente.
 2. **Auditoría de dependencias.** La versión de `ws` que traía el upstream era vulnerable a agotamiento de memoria por pongs. Se actualizó a 8.23.2 en el lockfile, junto con `glob` y `minimatch`. Quedan dos avisos moderados en estas últimas dependencias, registrados en el fork para revisar en cada sincronización; la auditoría no implica cero avisos.
@@ -41,6 +41,11 @@ El fork lleva **cinco parches**, registrados en [docs/fork-patches.md](https://g
    - «Waiting for input» desaparecía a los dos segundos: ahora persiste hasta que el agente vuelve a trabajar.
    - Si el personaje se creaba después de recibir el estado de espera, no lo mostraba: ahora lo recibe al crearse.
    - Un cliente que se conectaba tarde no recibía `awaitingInput`: ahora el servidor conserva y reenvía ese estado.
+
+   La parte genérica de estas correcciones se propuso al upstream en [pixel-agents#512](https://github.com/pixel-agents-hq/pixel-agents/pull/512).
+6. **Aprobación pendiente desde un provider push** ([fork PR #6](https://github.com/maxiar-org/pixel-agents/pull/6)). Cuando una sesión de Claude de la Mac espera que Eduardo apruebe una herramienta, el personaje muestra «Needs approval», también para un navegador que se conecta durante la espera.
+
+Los parches 1, 3, 4 y 6 se propusieron al upstream como un provider push genérico en [pixel-agents#513](https://github.com/pixel-agents-hq/pixel-agents/issues/513).
 
 La integración se confirmó con la [tarea en vivo agent-playground#9](https://github.com/maxiar-org/agent-playground/issues/9) y la [prueba de apodos agent-playground#11](https://github.com/maxiar-org/agent-playground/issues/11). La respuesta desde la oficina se verificó de punta a punta con [agent-playground#13](https://github.com/maxiar-org/agent-playground/issues/13), que terminó en el [PR #14 mergeado](https://github.com/maxiar-org/agent-playground/pull/14).
 
@@ -53,14 +58,15 @@ El servidor de acciones del bridge escucha en `bridge-oficina:8092`, dentro de l
 | Componente | Versión |
 |---|---|
 | Pixel Agents upstream | v1.6.0 `4dd14d6` |
-| Fork en producción | `maxiar-org/pixel-agents`, rama `integration`, `6ec9058` (`ARG PIXEL_SHA` en `oficina/Dockerfile`) |
-| Parches del fork | 1: provider `openhands` y ruteo por `providerId`; 2: auditoría de dependencias (`ws` vulnerable); 3: nombre del agente desde un provider push (`agent_name`); 4: última herramienta para clientes tardíos; 5: responder desde la oficina y correcciones de «Waiting for input». Detalle en [docs/fork-patches.md del fork](https://github.com/maxiar-org/pixel-agents/blob/6ec9058/docs/fork-patches.md) |
+| Fork en producción | `maxiar-org/pixel-agents`, rama `integration`, `6195dd5` (`ARG PIXEL_SHA` en `oficina/Dockerfile`) |
+| Parches del fork | 1: provider `openhands` y ruteo por `providerId`; 2: auditoría de dependencias (`ws` vulnerable); 3: nombre del agente desde un provider push (`agent_name`); 4: última herramienta para clientes tardíos; 5: responder desde la oficina y correcciones de «Waiting for input»; 6: aprobación pendiente («Needs approval») desde un provider push. Detalle en [docs/fork-patches.md del fork](https://github.com/maxiar-org/pixel-agents/blob/6195dd5/docs/fork-patches.md) |
 | OpenHands Agent Canvas | 1.24.0 |
-| Contrato del bridge | Provider `openhands`, `protocolVersion` 1, 5 eventos (SessionStart, ToolStart, ToolEnd, TurnEnd, SessionEnd) con `agent_name` opcional y `awaiting_input` en `TurnEnd` |
+| Contrato del bridge | Provider `openhands`, `protocolVersion` 1, 5 eventos (SessionStart, ToolStart, ToolEnd, TurnEnd, SessionEnd) con `agent_name` opcional y `awaiting_input` en `TurnEnd`; el colector de la Mac suma `PermissionRequest` |
+| Colector de la Mac | `colector.maxiar.dev` (Access con *service token*) → `oficina-bridge` en `colector-publico:8093`, `POST /eventos` con `COLECTOR_TOKEN`; sesiones `mac-*` en `/mac/<carpeta>` |
 | Acciones | Bridge: `GET /pregunta?session=<id>` y `POST /responder` con `{session, text}`; oficina: `GET /api/actions/question/:agentId` y `POST /api/actions/answer/:agentId` |
 | Node | 20 o superior |
 
-El Dockerfile fija el SHA completo `6ec905899ccf30d5a2eec633e8e5ac6b816a853b` y usa Node 22. El contrato del provider declara `protocolVersion` 1; el bridge manda los cinco eventos con `agent_name` opcional y `awaiting_input` en `TurnEnd`, sin incluir `protocolVersion` en cada POST.
+El Dockerfile fija el SHA completo `6195dd59d5b4da8c34f361650b856ea5a27cac02` y usa Node 22. El contrato del provider declara `protocolVersion` 1; el bridge manda los cinco eventos con `agent_name` opcional y `awaiting_input` en `TurnEnd`, sin incluir `protocolVersion` en cada POST. El colector de la Mac suma un sexto, `PermissionRequest`, sin campos propios.
 
 ## Rollback
 

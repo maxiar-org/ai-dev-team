@@ -164,7 +164,7 @@ Las preguntas tal como se plantearon:
 
 ## 8. Backlog ajustado
 
-Estado verificado al 2026-12-10: PRs #50, #52, #54 y #55 mergeados y parches 4 y 5 del fork integrados; PRs #56 y #57 abiertos, en revisión. El orden sigue las dependencias; CC-010 sigue en P1 y CC-012 y CC-013 están en curso. Un PR en revisión no cuenta como funcionalidad disponible en producción.
+Estado verificado al 2026-12-10, al cerrar el MVP: todos los PRs del Control Center están mergeados y desplegados, con el fork en `6195dd5` (parches 1 a 6). Queda solo CC-010, en espera hasta que el uso diario muestre qué hace falta.
 
 | Issue | Objetivo | Cambio respecto del documento | Depende de |
 |---|---|---|---|
@@ -178,10 +178,10 @@ Estado verificado al 2026-12-10: PRs #50, #52, #54 y #55 mergeados y parches 4 y
 | CC-007 | ADR definitivo + matriz de compatibilidad + sincronización con el parche real | **Hecho (2026-12-10)**: ADR y matriz contrastados con el fork desplegado ([issue #49](https://github.com/maxiar-org/ai-dev-team/issues/49)); la sincronización con un release posterior sigue pendiente de que exista (§6) | CC-003 a CC-005 |
 | CC-008 | Servicio `oficina` en el compose (`--no-terminal`, red interna, Access) + enlace en el encabezado de `estado` | **Hecho** 2026-12-10 (PR #38): `oficina.maxiar.dev` | — |
 | CC-009 | Inspector: detalle por conversación en `estado` (issue, rama, PR, enlace a Canvas) | **Hecho** 2026-12-10 (PR #40): última herramienta y enlaces en la tarjeta del puesto | — |
-| CC-010 | Historial de sesiones e intervenciones con estado propio (SQLite en `dispatcher-state`) | P1, solo si hace falta | MVP validado |
+| CC-010 | Historial de sesiones e intervenciones con estado propio (SQLite en `dispatcher-state`) | **En espera** (2026-12-10): responder desde la oficina cubre la intervención principal; el historial se decide con el uso | MVP validado |
 | CC-011 | Despliegue, observabilidad (contadores del bridge) y rollback (`docs/`) | **Hecho (2026-12-10)**: contadores y logs del bridge, más [La oficina](../src/content/docs/guia/operacion.md#la-oficina) en la guía de operación ([PR #44](https://github.com/maxiar-org/ai-dev-team/pull/44)) | CC-008 |
-| CC-012 | Colector entre máquinas + acciones remotas autorizadas | **En curso**: primera acción autorizada, responder desde la oficina ([PR #52](https://github.com/maxiar-org/ai-dev-team/pull/52), [#54](https://github.com/maxiar-org/ai-dev-team/pull/54) y [fork #5](https://github.com/maxiar-org/pixel-agents/pull/5), mergeados). El [PR #57](https://github.com/maxiar-org/ai-dev-team/pull/57) sigue en revisión: conservar el apodo del puesto mientras espera respuesta está pendiente. Falta también el colector entre máquinas | MVP validado |
-| CC-013 | Robustez del bridge y del dispatcher | **En curso**: el bridge detecta reinicios de la oficina aunque esta arranque después del bridge ([PR #55](https://github.com/maxiar-org/ai-dev-team/pull/55), mergeado). El [PR #56](https://github.com/maxiar-org/ai-dev-team/pull/56) sigue en revisión: los reintentos ante respuestas 5xx de GitHub no están disponibles en producción | CC-008 |
+| CC-012 | Colector entre máquinas + acciones remotas autorizadas | **Hecho (2026-12-10)**: responder desde la oficina ([PR #52](https://github.com/maxiar-org/ai-dev-team/pull/52), [#54](https://github.com/maxiar-org/ai-dev-team/pull/54), [#57](https://github.com/maxiar-org/ai-dev-team/pull/57) y [fork #5](https://github.com/maxiar-org/pixel-agents/pull/5)); colector de la Mac en `colector.maxiar.dev` ([PR #60](https://github.com/maxiar-org/ai-dev-team/pull/60), [#61](https://github.com/maxiar-org/ai-dev-team/pull/61)); sesiones archivadas que se cierran por inactividad ([PR #62](https://github.com/maxiar-org/ai-dev-team/pull/62)); «Needs approval» ([PR #63](https://github.com/maxiar-org/ai-dev-team/pull/63) y [fork #6](https://github.com/maxiar-org/pixel-agents/pull/6)) | MVP validado |
+| CC-013 | Robustez del bridge y del dispatcher | **Hecho (2026-12-10)**: el bridge detecta reinicios de la oficina aunque esta arranque después del bridge ([PR #55](https://github.com/maxiar-org/ai-dev-team/pull/55)) y los errores 5xx de GitHub se reintentan antes de escalar ([PR #56](https://github.com/maxiar-org/ai-dev-team/pull/56)) | CC-008 |
 
 ## 9. Reproducir el baseline
 
@@ -241,14 +241,14 @@ En total, 3 archivos modificados (+~35 líneas) y 2 nuevos (provider y tests). N
 | Componente | Versión |
 |---|---|
 | Pixel Agents upstream | v1.6.0 `4dd14d6` |
-| Fork en producción | `maxiar-org/pixel-agents`, rama `integration`, `6ec9058` (`ARG PIXEL_SHA` en `oficina/Dockerfile`) |
-| Parches del fork | 1: provider `openhands` y ruteo por `providerId`; 2: auditoría de dependencias (`ws` vulnerable); 3: nombre del agente desde un provider push (`agent_name`); 4: última herramienta para clientes tardíos; 5: responder desde la oficina y correcciones de «Waiting for input». Detalle en [docs/fork-patches.md del fork](https://github.com/maxiar-org/pixel-agents/blob/6ec9058/docs/fork-patches.md) |
+| Fork en producción | `maxiar-org/pixel-agents`, rama `integration`, `6195dd5` (`ARG PIXEL_SHA` en `oficina/Dockerfile`) |
+| Parches del fork | 1: provider `openhands` y ruteo por `providerId`; 2: auditoría de dependencias (`ws` vulnerable); 3: nombre del agente desde un provider push (`agent_name`); 4: última herramienta para clientes tardíos; 5: responder desde la oficina y correcciones de «Waiting for input»; 6: aprobación pendiente («Needs approval») desde un provider push. Detalle en [docs/fork-patches.md del fork](https://github.com/maxiar-org/pixel-agents/blob/6195dd5/docs/fork-patches.md) |
 | OpenHands Agent Canvas | 1.24.0 |
 | Contrato del bridge | Provider `openhands`, `protocolVersion` 1, 5 eventos (SessionStart, ToolStart, ToolEnd, TurnEnd, SessionEnd) con `agent_name` opcional y `awaiting_input` en `TurnEnd` |
 | Acciones | Bridge: `GET /pregunta?session=<id>` y `POST /responder` con `{session, text}`; oficina: `GET /api/actions/question/:agentId` y `POST /api/actions/answer/:agentId` |
 | Node | 20 o superior |
 
-El Dockerfile fija el SHA completo `6ec905899ccf30d5a2eec633e8e5ac6b816a853b` y usa Node 22. El contrato del provider declara `protocolVersion` 1; el bridge manda los cinco eventos con `agent_name` opcional y `awaiting_input` en `TurnEnd`, sin incluir `protocolVersion` en cada POST.
+El Dockerfile fija el SHA completo `6195dd59d5b4da8c34f361650b856ea5a27cac02` y usa Node 22. El contrato del provider declara `protocolVersion` 1; el bridge manda los cinco eventos con `agent_name` opcional y `awaiting_input` en `TurnEnd`, sin incluir `protocolVersion` en cada POST. El colector de la Mac suma un sexto, `PermissionRequest`, sin campos propios.
 
 ## 11. Prueba en vivo (2026-12-10)
 
