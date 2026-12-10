@@ -332,6 +332,11 @@ def test_unassignable_review_is_escalated_once(tmp_path, cfg):
     assert cv.created == []
 
 
+def saved_slot(cfg):
+    """El puesto que toma el dev en estos tests (el primero de codex)."""
+    return next(s.name for s in cfg.slots if s.engine == "codex")
+
+
 def _dev_asks_question(d, gh, cv, clock):
     """El dev abre un PR en borrador, pregunta y pone needs:human (como agent-playground#11)."""
     gh.add_item(Item(REPO, 3, "issue", "Dado", "", frozenset({"agent:dev"})))
@@ -347,6 +352,8 @@ def test_answered_question_resumes_the_dev(tmp_path, cfg):
     d, gh, cv, ws, clock = make(tmp_path, cfg)
     _dev_asks_question(d, gh, cv, clock)
     assert gh.labels(3) == {"needs:human"} and gh.labels(8) == set()
+    saved = StateStore(cfg.state_path).load()
+    assert saved.awaiting_slot == {f"{REPO}#3": saved_slot(cfg)}  # el bridge muestra su apodo
     d.run_once()
     assert len(cv.created) == 1  # mientras espere la respuesta, no arranca nada
 
@@ -362,6 +369,7 @@ def test_answered_question_resumes_the_dev(tmp_path, cfg):
     d.run_once()
     assert gh.labels(8) == {"agent:review", "engine:codex"}
     assert StateStore(cfg.state_path).load().awaiting_answer == {}
+    assert StateStore(cfg.state_path).load().awaiting_slot == {}
 
 
 def test_answer_with_mention_does_not_start_twice(tmp_path, cfg):
@@ -381,3 +389,4 @@ def test_closed_question_is_forgotten(tmp_path, cfg):
     del gh.items[(REPO, 3)]
     d.run_once()
     assert StateStore(cfg.state_path).load().awaiting_answer == {}
+    assert StateStore(cfg.state_path).load().awaiting_slot == {}

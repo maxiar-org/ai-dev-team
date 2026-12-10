@@ -61,6 +61,7 @@ class Bridge:
         self.projects_dir = projects_dir.rstrip("/")
         self.clock = clock
         self.tracked: dict[str, Tracked] = {}
+        self.awaiting_slot: dict[str, str] = {}  # item → puesto de la pregunta (state.json)
         self.office_seen: tuple[Any, Any] | None = None  # (pid, uptime) del último /api/health
         self.counters = {"sent": 0, "send_errors": 0, "canvas_errors": 0}
 
@@ -108,7 +109,11 @@ class Bridge:
             return {}, {}
         data = json.loads(self.state_path.read_text(encoding="utf-8"))
         active = {t["conversation_id"]: (key, t) for key, t in data.get("active", {}).items()}
+        self.awaiting_slot = dict(data.get("awaiting_slot", {}))
         return active, dict(data.get("awaiting_answer", {}))
+
+    def _nickname(self, slot: str) -> str:
+        return self.slot_names.get(slot, slot)
 
     def _ask(self, session_id: str) -> None:
         """La burbuja de "Waiting for input": el agente espera la respuesta de Eduardo en GitHub."""
@@ -147,15 +152,16 @@ class Bridge:
                                                     name=agent_label(self.slot_names.get(slot, slot), task))
                 self._send({"hook_event_name": "SessionStart", "session_id": conv_id, "cwd": t.cwd})
 
-        # Preguntas de antes de que arrancara el bridge: un personaje con el item, sin apodo.
+        # Preguntas de antes de que arrancara el bridge: un personaje con el item y el apodo del puesto.
         shown = {t.key for t in self.tracked.values()}
         for key, role in awaiting.items():
             repo, _, number = key.rpartition("#")
             if key in shown or not repo:
                 continue
             session_id = f"pregunta-{repo}-{number}"
+            name = agent_label(self._nickname(self.awaiting_slot.get(key, "")), {"number": number, "role": role})
             self.tracked[session_id] = Tracked(cwd=f"{self.projects_dir}/{repo}", key=key, waiting=True,
-                                               resting=True, name=agent_label("", {"number": number, "role": role}))
+                                               resting=True, name=name)
             self._send({"hook_event_name": "SessionStart", "session_id": session_id, "cwd": f"{self.projects_dir}/{repo}"})
             self._ask(session_id)
 

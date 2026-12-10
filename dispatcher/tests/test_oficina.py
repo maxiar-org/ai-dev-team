@@ -19,8 +19,8 @@ def tool(event_id, tool_id, status, ts, kind="execute", title="gh pr view 39"):
 def state(tmp_path):
     path = tmp_path / "state.json"
 
-    def write(active, awaiting=None):
-        path.write_text(json.dumps({"active": active, "awaiting_answer": awaiting or {}}))
+    def write(active, awaiting=None, slots=None):
+        path.write_text(json.dumps({"active": active, "awaiting_answer": awaiting or {}, "awaiting_slot": slots or {}}))
 
     write({"qr-generator#39": {"repo": "qr-generator", "conversation_id": CONV}})
     return path, write
@@ -251,3 +251,11 @@ def test_office_that_was_down_when_the_bridge_started_gets_everything_once_up(st
     after = [json.loads(c.request.content) for c in office.calls[before:]]
     assert [(e["session_id"], e["hook_event_name"]) for e in after] == [
         ("pregunta-agent-playground-13", "SessionStart"), ("pregunta-agent-playground-13", "TurnEnd")]
+
+
+def test_question_from_before_the_bridge_keeps_the_slot_nickname(state, office):
+    state[1]({}, {"agent-playground#13": "dev"}, {"agent-playground#13": "codex-senior"})
+    bridge = Bridge(httpx.Client(base_url="http://canvas:8000"), httpx.Client(base_url="http://oficina:3100"),
+                    state[0], slot_names={"codex-senior": "El Code"})
+    bridge.run_once()
+    assert events_of(office, "pregunta-agent-playground-13")[0] == ("SessionStart", None, "El Code · #13 dev")
