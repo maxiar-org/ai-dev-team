@@ -73,10 +73,10 @@ El documento de arquitectura supone una "API existente con persistencia, eventos
 |---|---|---|
 | Código | MIT, © 2026 Pablo De Lucca | OK; conservar el aviso |
 | Personajes | Basados en *Metro City* de JIK-A-4: **CC0 1.0** según su página de itch.io; el crédito es opcional | OK |
-| Muebles, pisos y paredes | El commit #117 los describe como "open-source", pero no hay un archivo de licencia por asset | **Pendiente**: pedir la procedencia al upstream |
-| Fuente `FSPixelSansUnicode-Regular.ttf` | No hay licencia en el repo | **Pendiente** |
+| Muebles, pisos y paredes | El PR #117 del upstream los agregó como "25+ original furniture pieces" para reemplazar un tileset privado, dentro del repo MIT y sin un aviso aparte: quedan cubiertos por el MIT | OK (verificado 2026-12-10); conservar el aviso MIT |
+| Fuente `FSPixelSansUnicode-Regular.ttf` | *FS Pixel Sans Unicode* de NZWStudios2024 ([FontStruct](https://fontstruct.com/fontstructions/show/2606508/fs-pixel-sans-unicode-regular)). Los metadatos del `.ttf` dicen **Open Font License** | OK (verificado 2026-12-10); al redistribuir, incluir el aviso OFL y no venderla suelta |
 
-Para un uso **privado**, el riesgo es bajo. Para redistribuir (una imagen pública, un producto), queda **Blocked** hasta aclarar la licencia de los muebles y de la fuente.
+Para un uso **privado** no hay restricciones. Para redistribuir (una imagen pública, un producto) alcanza con conservar el aviso MIT y agregar el de la OFL para la fuente (CC-002b, cerrado el 2026-12-10).
 
 ### 2.2 Arquitectura verificada en el código
 
@@ -146,7 +146,7 @@ Hoy el dispatcher lee `execution_status` (`DONE_STATUSES` y `STALL_STATUSES` en 
 | Detener Pixel o el Control Center no afecta a OpenHands | **Pass** | El bridge es un proceso aparte y solo lee; con la oficina caída cuenta el error y sigue (test `test_office_down_never_breaks_the_cycle`) |
 | Web privada sin terminales ni endpoints sensibles expuestos | Pendiente | Plan: `--no-terminal`, red interna, Cloudflare Access; revisar el `ws` vulnerable |
 | Archivos upstream modificados + prueba de sincronización | **Pass parcial** | Parche real: 3 archivos modificados + 2 nuevos ([PR #1 del fork](https://github.com/maxiar-org/pixel-agents/pull/1)). La sincronización con un release posterior queda para cuando salga v1.7 |
-| Revisión inicial de licencias, incluidos los assets | **Pass parcial** | §2.1: muebles y fuente pendientes; redistribución bloqueada |
+| Revisión inicial de licencias, incluidos los assets | **Pass** | §2.1: muebles bajo MIT, fuente bajo OFL (CC-002b) |
 
 ## 7. Decisiones de Eduardo (2026-12-10)
 
@@ -169,15 +169,15 @@ El orden sigue las dependencias. Se estima recién después del spike CC-003.
 | Issue | Objetivo | Cambio respecto del documento | Depende de |
 |---|---|---|---|
 | CC-001 | Inventario | **Hecho** (§1) | — |
-| CC-002 | Baseline + licencias | **Hecho**, con 2 licencias pendientes (§2.1) | — |
-| CC-002b | Consultar al upstream la licencia de los muebles y de la fuente | Nuevo | — |
-| CC-003 | Spike: fork + provider `openhands` mínimo + bridge Python (`dispatcher/oficina_bridge.py`) contra Canvas real | El bridge va en Python, en este repo; el provider, en el fork | P1, P2 |
+| CC-002 | Baseline + licencias | **Hecho** (§2.1) | — |
+| CC-002b | Verificar la licencia de los muebles y de la fuente | **Hecho** 2026-12-10: MIT y OFL (§2.1) | — |
+| CC-003 | Spike: fork + provider `openhands` mínimo + bridge Python (`dispatcher/oficina_bridge.py`) contra Canvas real | **Hecho** (§10): `dispatcher/oficina.py` y el parche 1 del fork | — |
 | CC-004 | Spike de Claude en la Mac: hooks de Pixel (consentimiento) → oficina; convivencia con los hooks existentes | Según P1/P4 | P1 |
 | CC-005 | Directories por repo (`/projects/<repo>-*` → área); el nombre del puesto como nombre del agente | Reemplaza "shell React + fachada de Office" | CC-003 |
 | CC-006 | GitHub: issue, PR y correlación | **Hecho** en `estado`; solo falta el enlace sesión ↔ item | — |
 | CC-007 | ADR definitivo + matriz de compatibilidad + sincronización con el parche real | — | CC-003 a CC-005 |
-| CC-008 | Servicio `oficina` en el compose (`--no-terminal`, red interna, Access) + enlace en el encabezado de `estado` | Reemplaza "modelo operativo en backend" | CC-007 |
-| CC-009 | Inspector: detalle por conversación en `estado` (issue, rama, PR, enlace a Canvas) | Se extiende `estado`; no es una vista nueva | CC-008 |
+| CC-008 | Servicio `oficina` en el compose (`--no-terminal`, red interna, Access) + enlace en el encabezado de `estado` | **Hecho** 2026-12-10 (PR #38): `oficina.maxiar.dev` | — |
+| CC-009 | Inspector: detalle por conversación en `estado` (issue, rama, PR, enlace a Canvas) | **Hecho** 2026-12-10 (PR #40): última herramienta y enlaces en la tarjeta del puesto | — |
 | CC-010 | Historial de sesiones e intervenciones con estado propio (SQLite en `dispatcher-state`) | P1, solo si hace falta | MVP validado |
 | CC-011 | Despliegue, observabilidad (contadores del bridge) y rollback (`docs/`) | — | CC-008 |
 | CC-012 | Collector entre máquinas + acciones remotas autorizadas | Sin cambios (P1) | MVP validado |
@@ -242,3 +242,20 @@ En total, 3 archivos modificados (+~35 líneas) y 2 nuevos (provider y tests). N
 | Node / npm | v26.4.0 / 11.17.0 (upstream pide Node >= 20) |
 | OpenHands Agent Canvas | 1.24.0 (`ghcr.io/openhands/agent-canvas:1.24.0`) |
 | Contrato del bridge | Provider `openhands`, `protocolVersion` 1, 5 eventos (ver el encabezado de `openhands.ts`) |
+
+## 11. Prueba en vivo (2026-12-10)
+
+Tarea de prueba [agent-playground#9](https://github.com/maxiar-org/agent-playground/issues/9) (`countdown.sh`, `size:S`), seguida en la oficina y en `estado` de punta a punta:
+
+| Etapa | Puesto | Duración | En la oficina |
+|---|---|---|---|
+| dev | codex-senior (El Code) | ~2 min; abrió el PR #10 | Agent 1 entra, se sienta, alterna herramientas y sale con `task_finished` |
+| review | claude-senior (El Claudio) | ~1,5 min; aprobó | Agent 2, otro personaje |
+| QA | gemini (La Jeni) | ~6 min; aprobó | Agent 3 |
+
+- El bridge pasó 60 herramientas sin errores ni advertencias, y cada sesión cerró con `SessionEnd`.
+- El inspector de `estado` mostró "Hace 0 min: Ejecuta: test_countdown.sh…" con los enlaces al issue, la conversación y la oficina.
+- **Corregido (PR #41):** cada personaje aparecía unos segundos en reposo antes de su primera herramienta. Canvas muestra `idle` a una conversación recién creada, y el bridge lo tomaba como fin de turno.
+- **Pendiente para CC-005:**
+  - todos se sientan en las sillas libres, porque el layout por defecto no tiene áreas;
+  - el nombre que se ve es el del directorio (`agent-playground`), no el del puesto.
