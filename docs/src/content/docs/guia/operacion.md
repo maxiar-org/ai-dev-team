@@ -72,6 +72,7 @@ liberarla a mano: quitá el label en GitHub y borrá la tarea de `state.json`
 flowchart LR
   D[dispatcher] -->|state.json| B[oficina-bridge]
   C[Canvas] -->|eventos de herramientas| B
+  M[Claude en la Mac] -->|colector + Access| B
   B -->|hooks openhands| O[oficina]
   O -->|túnel + Access| E[Eduardo]
 ```
@@ -102,6 +103,23 @@ docker compose logs oficina-bridge | grep Contadores   # una vez por hora: envia
 
 Si `send_errors` o `canvas_errors` crecen, revisá que `oficina` y `canvas` estén arriba. El bridge se recupera
 solo. Cuando la oficina se reinicia, vuelve a presentarle las conversaciones abiertas.
+
+**Las sesiones de la Mac:** las sesiones de Claude Code de la Mac de Eduardo también aparecen, como
+**Eduardo · Claude**, cada una en el área de su repo (por el nombre de la carpeta; las demás, en un asiento libre).
+Un hook de Claude manda cada evento a `colector.maxiar.dev`, detrás de Access con un *service token*, y
+`oficina-bridge` lo pasa a la oficina. Solo viaja el tipo de herramienta y un título corto (el comando, el nombre
+del archivo, el patrón o el host), nunca contenidos ni respuestas. Para activarlo:
+
+1. En el mini-PC: `COLECTOR_TOKEN` en el `.env` y `docker compose up -d --no-deps oficina-bridge`. Sin esa
+   variable, el colector no escucha.
+2. En la Mac: `~/.config/oficina-colector.env` (permisos 600) con `COLECTOR_URL=https://colector.maxiar.dev`,
+   `COLECTOR_TOKEN`, `CF_ACCESS_CLIENT_ID` y `CF_ACCESS_CLIENT_SECRET`, y después
+   `scripts/oficina-colector-install.sh`. El instalador agrega el hook al lado de los de Pixel Agents y guarda una
+   copia de `~/.claude/settings.json`. Se saca con `scripts/oficina-colector-install.sh --uninstall`.
+
+El hook nunca frena a Claude: manda en segundo plano y, si falla, no pasa nada. En el log por hora del bridge,
+`colector: {'recibidos': N, 'rechazados': M}` cuenta los eventos; si `rechazados` crece, el hook y el colector no
+están de acuerdo en el formato.
 
 **Áreas por repo:** al primer arranque se siembran `oficina/layout.json` y `oficina/area-mappings.json`. Cada
 repo tiene su área y su agente se sienta ahí. Para un repo nuevo, pintá su área desde la UI de la oficina

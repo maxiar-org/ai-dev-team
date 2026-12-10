@@ -68,7 +68,7 @@ services:
     image: cloudflare/cloudflared:2026.9.3
     restart: unless-stopped
     command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 run
-    networks: [default, coolify, publico]  # coolify: *.maxiar.dev al proxy de Coolify; publico: estado
+    networks: [default, coolify, publico]  # coolify: *.maxiar.dev al proxy de Coolify; publico: estado, oficina y colector
     environment:
       # Si falta, cloudflared no conecta y el watchdog abre [ops] tunel.
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
@@ -179,12 +179,16 @@ services:
       default:
       oficina:
         aliases: [bridge-oficina]  # las respuestas desde la oficina escuchan solo en esta IP (:8092)
+      publico:
+        aliases: [colector-publico]  # colector de la Mac (:8093): el túnel apunta acá, detrás de Access
     environment:
       CANVAS_URL: http://canvas:8000
       CANVAS_API_KEY: ${CANVAS_API_KEY}
       OFICINA_URL: http://oficina:3100
       # Responder desde la oficina: sin OFICINA_ACCIONES_TOKEN el bridge solo lee.
       OFICINA_ACCIONES_TOKEN: ${OFICINA_ACCIONES_TOKEN:-}
+      # Colector de la Mac (CC-012): sin COLECTOR_TOKEN no escucha.
+      COLECTOR_TOKEN: ${COLECTOR_TOKEN:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN}
       GITHUB_ORG: ${GITHUB_ORG:-maxiar-org}
       BOT_LOGIN: ${BOT_LOGIN:-maxiar-ai-dev-team-bot}
@@ -236,6 +240,6 @@ networks:
   resumen:
     internal: true  # solo estado <-> operador (pedidos de resumen); Canvas no la ve
   publico:
-    internal: true  # solo cloudflared <-> estado y oficina: los agentes de Canvas no llegan a la vista ni al botón
+    internal: true  # solo cloudflared <-> estado, oficina y colector: los agentes de Canvas no llegan a la vista ni al botón
   oficina:
     internal: true  # solo oficina <-> bridge: el bridge le manda eventos con el token
