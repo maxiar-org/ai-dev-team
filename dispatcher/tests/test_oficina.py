@@ -117,6 +117,17 @@ def test_office_restart_presents_open_sessions_again(bridge, office):
     assert [e["hook_event_name"] for e in sent(office)] == ["SessionStart", "SessionStart"]
 
 
+def test_office_restart_tells_the_mac_collector(bridge, office):
+    mock_canvas()
+    calls = []
+    bridge.on_office_restart.append(lambda: calls.append("restart"))
+    bridge.run_once()
+    assert calls == []
+    respx.get("http://oficina:3100/api/health").respond(json={"pid": 2})
+    bridge.run_once()
+    assert calls == ["restart"]
+
+
 def test_office_restart_in_a_container_is_seen_by_its_uptime(bridge, office):
     mock_canvas()
     bridge.run_once()

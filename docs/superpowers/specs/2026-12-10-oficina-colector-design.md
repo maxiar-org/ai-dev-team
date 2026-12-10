@@ -71,3 +71,15 @@ acepta ese token.
 
 - Responder o controlar las sesiones de la Mac desde la oficina.
 - Otras máquinas o Codex local (el protocolo lo permitiría después).
+
+## Addendum (2026-12-10): sesiones archivadas
+
+En la prueba en vivo, dos sesiones archivadas desde la app de Claude quedaron como personajes: archivar no dispara
+`SessionEnd`. El colector ahora recuerda cada sesión (carpeta y último evento):
+
+- Sin eventos por `COLECTOR_INACTIVA_MIN` (30 por defecto), manda `SessionEnd` con `reason: inactiva`.
+- Si una sesión cerrada (o desconocida, porque el bridge se reinició) vuelve a mandar algo, primero se presenta de
+  nuevo con un `SessionStart` en su carpeta. Para eso el hook manda `cwd` (`/mac/<carpeta>`) en todos los eventos;
+  hacia la oficina solo lo lleva `SessionStart`.
+- Cuando la oficina se reinicia, el bridge avisa al colector y cada sesión se vuelve a presentar con su próximo evento.
+- Una sesión cerrada por inactividad se olvida a las 24 horas.

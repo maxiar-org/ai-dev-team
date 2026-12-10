@@ -64,6 +64,7 @@ class Bridge:
         self.awaiting_slot: dict[str, str] = {}  # item → puesto de la pregunta (state.json)
         self.office_seen: tuple[Any, Any] | None = None  # (pid, uptime) del último /api/health
         self.counters = {"sent": 0, "send_errors": 0, "canvas_errors": 0}
+        self.on_office_restart: list[Callable[[], None]] = []  # el colector de la Mac
 
     # ── Oficina ──
 
@@ -129,6 +130,8 @@ class Bridge:
                 self._send({"hook_event_name": "SessionStart", "session_id": conv_id, "cwd": t.cwd})
                 if t.waiting:
                     self._ask(conv_id)
+            for listener in self.on_office_restart:
+                listener()
 
         for conv_id in [c for c in self.tracked if c not in active]:
             t = self.tracked[conv_id]
@@ -288,7 +291,8 @@ def start_colector(bridge: Bridge, env: Mapping[str, str]):
         return None
     from .oficina_colector import Colector, serve
 
-    colector = Colector(bridge._send)
+    colector = Colector(bridge._send, idle=float(env.get("COLECTOR_INACTIVA_MIN", "30")) * 60)
+    bridge.on_office_restart.append(colector.office_restarted)
     # Solo en la red `publico`, por donde entra cloudflared (colector.maxiar.dev, con service token de Access).
     host = socket.gethostbyname(env.get("COLECTOR_HOST", "colector-publico"))
     port = int(env.get("COLECTOR_PORT", "8093"))
@@ -326,6 +330,8 @@ def main() -> None:
                 start_acciones(bridge, env)
                 colector = start_colector(bridge, env)
             bridge.run_once()
+            if colector:
+                colector.expire()
             if time.time() - last_report >= report_every:
                 log.info("Contadores: %s · %d conversación(es) en la oficina%s", bridge.counters, len(bridge.tracked),
                          f" · colector: {colector.counters}" if colector else "")

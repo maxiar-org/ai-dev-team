@@ -62,11 +62,12 @@ def translate(raw: dict[str, Any]) -> dict[str, Any] | None:
     name, sid = raw.get("hook_event_name"), raw.get("session_id")
     if not isinstance(sid, str) or not sid:
         return None
-    base = {"session_id": f"mac-{sid}", "agent_name": AGENT_NAME}
+    folder = Path(str(raw.get("cwd") or "")).name or "claude"
+    # cwd va en todos: si el colector cerró la sesión por inactividad, la vuelve a presentar en su área.
+    base = {"session_id": f"mac-{sid}", "agent_name": AGENT_NAME, "cwd": f"/mac/{folder}"}
     tool_id = str(raw.get("tool_use_id") or f"t-{sid}")
     if name == "SessionStart":
-        folder = Path(str(raw.get("cwd") or "")).name or "mac"
-        return {"hook_event_name": "SessionStart", "cwd": f"/mac/{folder}", **base}
+        return {"hook_event_name": "SessionStart", **base}
     if name == "PreToolUse":
         tool = str(raw.get("tool_name") or "")
         args = raw.get("tool_input") if isinstance(raw.get("tool_input"), dict) else {}
