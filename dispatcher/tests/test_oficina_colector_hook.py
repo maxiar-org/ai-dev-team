@@ -42,6 +42,10 @@ def test_turns_and_ends():
     idle = hook.translate({**base, "hook_event_name": "Notification", "notification_type": "idle_prompt"})
     assert idle["awaiting_input"] is True
     assert hook.translate({**base, "hook_event_name": "Notification", "notification_type": "other"}) is None
+    approval = hook.translate({**base, "hook_event_name": "Notification", "notification_type": "permission_prompt",
+                               "message": "Claude needs your permission to use Bash"})
+    assert approval == {"hook_event_name": "PermissionRequest", "session_id": "mac-s",
+                        "agent_name": hook.AGENT_NAME, "cwd": "/mac/claude"}
     assert hook.translate({**base, "hook_event_name": "SessionEnd", "reason": "logout"})["reason"] == "logout"
     assert hook.translate({"hook_event_name": "Stop"}) is None  # sin sesión, nada
 

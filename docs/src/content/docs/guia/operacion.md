@@ -108,7 +108,8 @@ solo. Cuando la oficina se reinicia, vuelve a presentarle las conversaciones abi
 **Eduardo · Claude**, cada una en el área de su repo (por el nombre de la carpeta; las demás, en un asiento libre).
 Un hook de Claude manda cada evento a `colector.maxiar.dev`, detrás de Access con un *service token*, y
 `oficina-bridge` lo pasa a la oficina. Solo viaja el tipo de herramienta y un título corto (el comando, el nombre
-del archivo, el patrón o el host), nunca contenidos ni respuestas. Para activarlo:
+del archivo, el patrón o el host), nunca contenidos ni respuestas. Cuando una herramienta espera que la apruebes,
+el personaje muestra **Needs approval** hasta que respondas en la Mac. Para activarlo:
 
 1. En el mini-PC: `COLECTOR_TOKEN` en el `.env` y `docker compose up -d --no-deps oficina-bridge`. Sin esa
    variable, el colector no escucha.

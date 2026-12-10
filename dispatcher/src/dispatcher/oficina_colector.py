@@ -36,6 +36,7 @@ FIELDS: dict[str, dict[str, int | None]] = {
     "ToolStart": {"tool_id": 100, "tool_kind": 20, "title": 60},
     "ToolEnd": {"tool_id": 100},
     "TurnEnd": {"awaiting_input": None},
+    "PermissionRequest": {},
     "SessionEnd": {"reason": 40},
 }
 COMMON = {"agent_name": 40}

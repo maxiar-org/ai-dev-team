@@ -50,6 +50,13 @@ def test_awaiting_input_is_a_boolean(colector):
     assert colector.send.sent[-1] == {"hook_event_name": "TurnEnd", "session_id": "mac-abc", "awaiting_input": False}
 
 
+def test_forwards_a_tool_waiting_for_approval(colector):
+    assert colector.receive({"hook_event_name": "PermissionRequest", "session_id": "mac-abc",
+                             "agent_name": "Eduardo · Claude", "message": "secreto"}) == 202
+    assert colector.send.sent[-1] == {"hook_event_name": "PermissionRequest", "session_id": "mac-abc",
+                                      "agent_name": "Eduardo · Claude"}
+
+
 def test_http_needs_the_collector_token(colector):
     server = serve(colector, "secreto", "127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
