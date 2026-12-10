@@ -120,6 +120,8 @@ class Bridge:
                 log.warning("No pude leer los eventos de %s: %s", conv_id[:8], exc)
                 continue
             status = statuses.get(conv_id)
+            if status == "idle" and not t.seen:
+                continue  # recién creada: Canvas la muestra idle hasta arrancar; no es un fin de turno
             if status in RESTING and not t.resting and not t.open_tools:
                 self._send({"hook_event_name": "TurnEnd", "session_id": conv_id,
                             "awaiting_input": status in AWAITING})

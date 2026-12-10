@@ -148,3 +148,12 @@ def test_no_state_file_means_nothing_to_show(tmp_path, office):
     b = Bridge(canvas, httpx.Client(base_url="http://oficina:3100"), tmp_path / "missing.json")
     b.run_once()
     assert office.calls == []
+
+
+def test_new_idle_conversation_is_not_a_turn_end_until_it_works(bridge, office):
+    mock_canvas(status="idle")
+    bridge.run_once()
+    assert [e["hook_event_name"] for e in sent(office)] == ["SessionStart"]
+    mock_canvas(status="idle", events=[tool("e1", "t1", "completed", "2026-12-10T04:00:00")])
+    bridge.run_once()
+    assert [e["hook_event_name"] for e in sent(office)][-1] == "TurnEnd"
