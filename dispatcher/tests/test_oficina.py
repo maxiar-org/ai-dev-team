@@ -1,0 +1,134 @@
+import json
+
+import httpx
+import pytest
+import respx
+
+from dispatcher.oficina import Bridge
+
+CONV = "6f1c2d3e000040008000000000000001"
+CONV_DASHED = "6f1c2d3e-0000-4000-8000-000000000001"
+
+
+def tool(event_id, tool_id, status, ts, kind="execute", title="gh pr view 39"):
+    return {"id": event_id, "kind": "ACPToolCallEvent", "tool_call_id": tool_id, "status": status,
+            "timestamp": ts, "tool_kind": kind, "title": title}
+
+
+@pytest.fixture
+def state(tmp_path):
+    path = tmp_path / "state.json"
+
+    def write(active):
+        path.write_text(json.dumps({"active": active}))
+
+    write({"qr-generator#39": {"repo": "qr-generator", "conversation_id": CONV}})
+    return path, write
+
+
+@pytest.fixture
+def bridge(state):
+    canvas = httpx.Client(base_url="http://canvas:8000")
+    office = httpx.Client(base_url="http://oficina:3100", headers={"Authorization": "Bearer t"})
+    return Bridge(canvas, office, state[0])
+
+
+def sent(route):
+    return [json.loads(c.request.content) for c in route.calls]
+
+
+def mock_canvas(status="running", events=()):
+    respx.get("http://canvas:8000/api/conversations").respond(
+        json=[{"id": CONV_DASHED, "execution_status": status}])
+    return respx.get(f"http://canvas:8000/api/conversations/{CONV}/events/search").respond(
+        json={"items": list(events), "next_page_id": None})
+
+
+@pytest.fixture
+def office():
+    with respx.mock:
+        respx.get("http://oficina:3100/api/health").respond(json={"pid": 1})
+        yield respx.post("http://oficina:3100/api/hooks/openhands").respond(text="ok")
+
+
+def test_new_task_starts_a_session_in_the_project_area(bridge, office):
+    mock_canvas()
+    bridge.run_once()
+    assert sent(office) == [{"hook_event_name": "SessionStart", "session_id": CONV, "cwd": "/projects/qr-generator"}]
+    assert office.calls.last.request.headers["Authorization"] == "Bearer t"
+
+
+def test_tool_calls_become_start_and_end_without_duplicates(bridge, office):
+    search = mock_canvas(events=[tool("e1", "t1", "in_progress", "2026-12-10T01:00:00")])
+    bridge.run_once()
+    # El siguiente ciclo vuelve a traer e1 (timestamp__gte) y trae el cierre.
+    search.respond(json={"items": [tool("e1", "t1", "in_progress", "2026-12-10T01:00:00"),
+                                   tool("e2", "t1", "completed", "2026-12-10T01:00:05")], "next_page_id": None})
+    bridge.run_once()
+    kinds = [(e["hook_event_name"], e.get("tool_id")) for e in sent(office)]
+    assert kinds == [("SessionStart", None), ("ToolStart", "t1"), ("ToolEnd", "t1")]
+    assert search.calls.last.request.url.params["timestamp__gte"] == "2026-12-10T01:00:00"
+    assert sent(office)[1]["title"] == "gh pr view 39"
+    assert sent(office)[1]["tool_kind"] == "execute"
+
+
+def test_only_tool_call_events_reach_the_office(bridge, office):
+    search = mock_canvas(events=[{"id": "p", "kind": "SystemPromptEvent", "timestamp": "2026-12-10T00:59:00"},
+                                 tool("e1", "t1", "in_progress", "2026-12-10T01:00:00")])
+    bridge.run_once()
+    assert [e["hook_event_name"] for e in sent(office)] == ["SessionStart", "ToolStart"]
+    assert search.calls.last.request.url.params["source"] == "agent"
+
+
+def test_a_tool_seen_only_finished_still_shows_its_start(bridge, office):
+    mock_canvas(events=[tool("e1", "t1", "failed", "2026-12-10T01:00:00")])
+    bridge.run_once()
+    assert [e["hook_event_name"] for e in sent(office)] == ["SessionStart", "ToolStart", "ToolEnd"]
+
+
+def test_resting_conversation_ends_the_turn_once(bridge, office):
+    mock_canvas(status="finished")
+    bridge.run_once()
+    bridge.run_once()
+    turn_ends = [e for e in sent(office) if e["hook_event_name"] == "TurnEnd"]
+    assert turn_ends == [{"hook_event_name": "TurnEnd", "session_id": CONV, "awaiting_input": False}]
+
+
+def test_waiting_for_confirmation_is_reported_as_awaiting_input(bridge, office):
+    mock_canvas(status="waiting_for_confirmation")
+    bridge.run_once()
+    assert sent(office)[-1] == {"hook_event_name": "TurnEnd", "session_id": CONV, "awaiting_input": True}
+
+
+def test_finished_task_ends_the_session(bridge, office, state):
+    mock_canvas()
+    bridge.run_once()
+    state[1]({})
+    bridge.run_once()
+    assert sent(office)[-1] == {"hook_event_name": "SessionEnd", "session_id": CONV, "reason": "task_finished"}
+    assert bridge.tracked == {}
+
+
+def test_office_restart_presents_open_sessions_again(bridge, office):
+    mock_canvas()
+    bridge.run_once()
+    respx.get("http://oficina:3100/api/health").respond(json={"pid": 2})
+    bridge.run_once()
+    assert [e["hook_event_name"] for e in sent(office)] == ["SessionStart", "SessionStart"]
+
+
+def test_office_down_never_breaks_the_cycle(bridge):
+    with respx.mock:
+        respx.get("http://oficina:3100/api/health").mock(side_effect=httpx.ConnectError("down"))
+        respx.post("http://oficina:3100/api/hooks/openhands").mock(side_effect=httpx.ConnectError("down"))
+        mock_canvas()
+        bridge.run_once()
+    assert bridge.counters["send_errors"] == 1
+    assert CONV in bridge.tracked
+
+
+def test_no_state_file_means_nothing_to_show(tmp_path, office):
+    canvas = httpx.Client(base_url="http://canvas:8000")
+    b = Bridge(canvas, httpx.Client(base_url="http://oficina:3100"), tmp_path / "missing.json")
+    b.run_once()
+    assert office.calls == []
