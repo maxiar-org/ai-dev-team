@@ -8,6 +8,7 @@ eventos de Canvas. Manda eventos normalizados a POST /api/hooks/openhands de la 
 from __future__ import annotations
 
 import json
+import re
 import logging
 import os
 import time
@@ -17,6 +18,8 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+
+from .config import parse_slot_labels, parse_slots
 
 log = logging.getLogger("oficina")
 
@@ -33,6 +36,7 @@ class Tracked:
     """Lo que el bridge ya le contó a la oficina sobre una conversación."""
 
     cwd: str
+    name: str = ""  # el apodo del puesto ("El Code"): la oficina lo muestra sobre la actividad
     since: str | None = None  # timestamp del último evento leído (Canvas filtra con >=)
     seen: set[str] = field(default_factory=set)  # ids de eventos ya procesados
     open_tools: set[str] = field(default_factory=set)
@@ -42,8 +46,10 @@ class Tracked:
 
 class Bridge:
     def __init__(self, canvas: httpx.Client, office: httpx.Client, state_path: Path,
-                 projects_dir: str = "/projects", clock: Callable[[], float] = time.time):
+                 projects_dir: str = "/projects", clock: Callable[[], float] = time.time,
+                 slot_names: dict[str, str] | None = None):
         self.canvas, self.office, self.state_path = canvas, office, state_path
+        self.slot_names = dict(slot_names or {})
         self.projects_dir = projects_dir.rstrip("/")
         self.clock = clock
         self.tracked: dict[str, Tracked] = {}
@@ -53,6 +59,9 @@ class Bridge:
     # ── Oficina ──
 
     def _send(self, event: dict[str, Any]) -> None:
+        t = self.tracked.get(event["session_id"])
+        if t and t.name:
+            event = {**event, "agent_name": t.name}  # el fork lo toma desde que adopta la sesión
         try:
             resp = self.office.post(f"/api/hooks/{PROVIDER}", json=event)
             resp.raise_for_status()
@@ -103,7 +112,9 @@ class Bridge:
         for conv_id, task in active.items():
             if conv_id not in self.tracked:
                 # El área de la oficina es el proyecto (repo), no la carpeta de la tarea.
-                t = self.tracked[conv_id] = Tracked(cwd=f"{self.projects_dir}/{task['repo']}")
+                slot = task.get("slot") or ""
+                t = self.tracked[conv_id] = Tracked(cwd=f"{self.projects_dir}/{task['repo']}",
+                                                    name=self.slot_names.get(slot, slot))
                 self._send({"hook_event_name": "SessionStart", "session_id": conv_id, "cwd": t.cwd})
 
         if not self.tracked:
@@ -180,6 +191,17 @@ class Bridge:
         t.tools += 1
 
 
+def slot_names(labels: dict[str, str]) -> dict[str, str]:
+    """El apodo de cada puesto a partir de SLOT_LABEL_*: "*El Code*: Codex Pro · …" → "El Code"."""
+    names = {}
+    for slot, label in labels.items():
+        bold = re.match(r"\s*\*([^*]+)\*", label)
+        name = bold.group(1) if bold else label.split(":", 1)[0]
+        if name.strip():
+            names[slot] = name.strip()
+    return names
+
+
 def read_token(path: Path) -> str:
     return path.read_text(encoding="utf-8").strip()
 
@@ -202,7 +224,8 @@ def main() -> None:
                 office = httpx.Client(base_url=env.get("OFICINA_URL", "http://oficina:3100"), timeout=10,
                                       headers={"Authorization": f"Bearer {read_token(token_path)}"})
                 bridge = Bridge(canvas, office, Path(env.get("STATE_PATH", "/state/state.json")),
-                                env.get("PROJECTS_DIR", "/projects"))
+                                env.get("PROJECTS_DIR", "/projects"),
+                                slot_names=slot_names(parse_slot_labels(env, parse_slots(env))))
                 log.info("Bridge listo: Canvas → %s", office.base_url)
             bridge.run_once()
             if time.time() - last_report >= report_every:

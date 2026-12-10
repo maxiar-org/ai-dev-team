@@ -177,6 +177,11 @@ services:
       OFICINA_URL: http://oficina:3100
       OFICINA_TOKEN_PATH: /oficina/.pixel-agents/standalone-token
       STATE_PATH: /state/state.json
+      # El apodo de cada puesto (la parte en negrita de SLOT_LABEL_*) es el nombre del personaje.
+      SLOTS: ${SLOTS:-}
+      SLOT_LABEL_CLAUDE_SENIOR: ${SLOT_LABEL_CLAUDE_SENIOR:-}
+      SLOT_LABEL_CODEX_SENIOR: ${SLOT_LABEL_CODEX_SENIOR:-}
+      SLOT_LABEL_GEMINI: ${SLOT_LABEL_GEMINI:-}
     volumes:
       - dispatcher-state:/state:ro
       - oficina-home:/oficina:ro
