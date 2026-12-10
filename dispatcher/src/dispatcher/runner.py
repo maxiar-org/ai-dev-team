@@ -87,8 +87,9 @@ class Dispatcher:
         state.slot_exhausted_until = {k: v for k, v in state.slot_exhausted_until.items() if v > now}
         # Una pregunta sobre un item que ya se cerró no espera más respuesta.
         open_keys = {i.key for i in items}
-        if any(k not in open_keys for k in state.awaiting_answer):
+        if any(k not in open_keys for k in [*state.awaiting_answer, *state.awaiting_slot]):
             state.awaiting_answer = {k: v for k, v in state.awaiting_answer.items() if k in open_keys}
+            state.awaiting_slot = {k: v for k, v in state.awaiting_slot.items() if k in open_keys}
             self.store.save(state)
         actions = decide(items, comments, convs, state, self.cfg, now)
         for action in actions:
@@ -227,6 +228,7 @@ class Dispatcher:
             state.conflict_attempts[item.key] = state.conflict_attempts.get(item.key, 0) + 1
         state.blocked_notified.pop(item.key, None)
         state.awaiting_answer.pop(item.key, None)  # cualquier arranque responde la pregunta pendiente
+        state.awaiting_slot.pop(item.key, None)
         self.store.save(state)
         for label in (LABEL_DEV, LABEL_REVIEW, LABEL_FIX, LABEL_HUMAN):
             if label in item.labels:
@@ -277,10 +279,12 @@ class Dispatcher:
         if task.role in ("dev", "docs", "fix") and LABEL_HUMAN in labels and a.status in ("finished", "idle"):
             # El agente frenó con una pregunta: cuando Eduardo saque needs:human, la tarea sigue sola.
             state.awaiting_answer[task.key] = task.role
+            state.awaiting_slot[task.key] = task.slot or task.engine
         if outcome.result == "limite":
             state.limit_streak[task.key] = state.limit_streak.get(task.key, 0) + 1
             if task.trigger == "resume":
                 state.awaiting_answer[task.key] = task.role  # sin label que la devuelva a la fila
+                state.awaiting_slot[task.key] = task.slot or task.engine
             if task.comment_id is not None:
                 state.processed_comments.discard(task.comment_id)  # el @openhands vuelve a correr
             if task.trigger == "conflict":

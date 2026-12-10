@@ -24,6 +24,8 @@ class State:
     limit_streak: dict[str, int] = field(default_factory=dict)
     # Items donde el agente frenó con una pregunta (needs:human): clave → rol a retomar.
     awaiting_answer: dict[str, str] = field(default_factory=dict)
+    # El puesto que hizo esa pregunta: la oficina muestra su apodo mientras espera.
+    awaiting_slot: dict[str, str] = field(default_factory=dict)
 
 
 class StateStore:
@@ -46,6 +48,7 @@ class StateStore:
             slot_exhausted_until={k: float(v) for k, v in data.get("slot_exhausted_until", {}).items()},
             limit_streak={k: int(v) for k, v in data.get("limit_streak", {}).items()},
             awaiting_answer=dict(data.get("awaiting_answer", {})),
+            awaiting_slot=dict(data.get("awaiting_slot", {})),
         )
 
     def save(self, state: State) -> None:
@@ -62,6 +65,7 @@ class StateStore:
             "slot_exhausted_until": state.slot_exhausted_until,
             "limit_streak": state.limit_streak,
             "awaiting_answer": state.awaiting_answer,
+            "awaiting_slot": state.awaiting_slot,
         }
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
