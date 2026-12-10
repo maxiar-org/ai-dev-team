@@ -47,7 +47,7 @@ def mock_canvas(status="running", events=()):
 @pytest.fixture
 def office():
     with respx.mock:
-        respx.get("http://oficina:3100/api/health").respond(json={"pid": 1})
+        respx.get("http://oficina:3100/api/health").respond(json={"pid": 1, "uptime": 100})
         yield respx.post("http://oficina:3100/api/hooks/openhands").respond(text="ok")
 
 
@@ -115,6 +115,22 @@ def test_office_restart_presents_open_sessions_again(bridge, office):
     respx.get("http://oficina:3100/api/health").respond(json={"pid": 2})
     bridge.run_once()
     assert [e["hook_event_name"] for e in sent(office)] == ["SessionStart", "SessionStart"]
+
+
+def test_office_restart_in_a_container_is_seen_by_its_uptime(bridge, office):
+    mock_canvas()
+    bridge.run_once()
+    respx.get("http://oficina:3100/api/health").respond(json={"pid": 1, "uptime": 3})  # PID 1 siempre
+    bridge.run_once()
+    assert [e["hook_event_name"] for e in sent(office)] == ["SessionStart", "SessionStart"]
+
+
+def test_office_running_on_does_not_repeat_sessions(bridge, office):
+    mock_canvas()
+    bridge.run_once()
+    respx.get("http://oficina:3100/api/health").respond(json={"pid": 1, "uptime": 105})
+    bridge.run_once()
+    assert [e["hook_event_name"] for e in sent(office)] == ["SessionStart"]
 
 
 def test_office_down_never_breaks_the_cycle(bridge):

@@ -185,9 +185,11 @@ def _header(view: View) -> str:
                      else f'<span class="pill" title="{title}">{inner}</span>')
     running = (view.summary or {}).get("status") == "running"
     button = "" if running else '<form method="post" action="/resumen"><button type="submit" class="btn">Pedir resumen</button></form>'
+    office = view.health_links.get("oficina")  # HEALTH_LINKS="oficina=https://…": la oficina de Pixel Agents
+    office_link = f'<a class="btn-line" href="{escape(office, quote=True)}">Ver oficina</a>' if office else ""
     return (f'<header class="top"><div><div class="eyebrow">maxiar-org · AI Dev Team</div><h1>Estado del equipo</h1>'
             f'<div class="muted">Actualizado hace {AGE_MARK} s · se refresca cada 60 s</div></div>'
-            f'<div class="pills">{"".join(pills)}<a class="btn-line" href="#resumen">Ir al resumen</a>{button}</div></header>'
+            f'<div class="pills">{"".join(pills)}{office_link}<a class="btn-line" href="#resumen">Ir al resumen</a>{button}</div></header>'
             + _err(view, "salud"))
 
 

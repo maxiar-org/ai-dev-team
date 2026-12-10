@@ -46,7 +46,7 @@ class Bridge:
         self.projects_dir = projects_dir.rstrip("/")
         self.clock = clock
         self.tracked: dict[str, Tracked] = {}
-        self.office_pid: Any = None
+        self.office_seen: tuple[Any, Any] | None = None  # (pid, uptime) del último /api/health
         self.counters = {"sent": 0, "send_errors": 0, "canvas_errors": 0}
 
     # ── Oficina ──
@@ -61,14 +61,21 @@ class Bridge:
             log.warning("La oficina no recibió %s de %s: %s", event["hook_event_name"], event["session_id"][:8], exc)
 
     def _office_restarted(self) -> bool:
-        """True si la oficina arrancó de nuevo desde el último ciclo: hay que volver a presentarle todo."""
+        """True si la oficina arrancó de nuevo desde el último ciclo: hay que volver a presentarle todo.
+
+        En el contenedor el PID es siempre 1: el reinicio se nota porque el uptime baja."""
         try:
-            pid = self.office.get("/api/health").json().get("pid")
+            health = self.office.get("/api/health").json()
         except (httpx.HTTPError, ValueError):
             return False
-        restarted = self.office_pid is not None and pid != self.office_pid
-        self.office_pid = pid
-        return restarted
+        pid, uptime = health.get("pid"), health.get("uptime")
+        previous = self.office_seen
+        self.office_seen = (pid, uptime)
+        if previous is None:
+            return False
+        if pid != previous[0]:
+            return True
+        return isinstance(uptime, (int, float)) and isinstance(previous[1], (int, float)) and uptime < previous[1]
 
     # ── Ciclo ──
 

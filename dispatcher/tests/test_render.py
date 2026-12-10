@@ -101,3 +101,9 @@ def test_slot_label_asterisks_become_bold_and_stay_escaped():
     assert _label("*<b>x</b>* sin cerrar *") == "<strong>&lt;b&gt;x&lt;/b&gt;</strong> sin cerrar *"
     snap = Snapshot(now=NOW, slots=SLOTS3, slot_labels={"gemini": "*La Jeni*: Gemini Pro"})
     assert "<strong>La Jeni</strong>: Gemini Pro" in render(build_view(snap))
+
+
+def test_header_links_the_office_only_when_configured():
+    assert "Ver oficina" not in render(build_view(Snapshot(now=NOW)))
+    html = render(build_view(Snapshot(now=NOW, health_links={"oficina": "https://oficina.maxiar.dev"})))
+    assert '<a class="btn-line" href="https://oficina.maxiar.dev">Ver oficina</a>' in html

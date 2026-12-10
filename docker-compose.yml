@@ -149,6 +149,38 @@ services:
       - dispatcher-state:/state:ro
       - ./pilot:/pilot:ro
 
+  # Oficina del Control Center (Pixel Agents, fork maxiar-org/pixel-agents): solo muestra, sin terminal.
+  # Sin puertos publicados: la ven cloudflared (oficina.maxiar.dev, detrás de Access) y el bridge.
+  oficina:
+    build: ./oficina
+    image: ai-dev-team/oficina
+    restart: unless-stopped
+    networks:
+      publico:
+      oficina:
+    volumes:
+      - oficina-home:/home/node  # layout, configuración y el token del bridge (~/.pixel-agents)
+
+  # Bridge Canvas → oficina (dispatcher/oficina.py): solo lee state.json y los eventos de Canvas.
+  oficina-bridge:
+    image: ai-dev-team-dispatcher
+    pull_policy: never  # la construye el servicio dispatcher
+    restart: unless-stopped
+    depends_on:
+      - oficina
+    entrypoint: ["python", "-m", "dispatcher.oficina"]
+    user: "1000:1000"  # el usuario node de la oficina: el token es suyo (0600)
+    networks: [default, oficina]
+    environment:
+      CANVAS_URL: http://canvas:8000
+      CANVAS_API_KEY: ${CANVAS_API_KEY}
+      OFICINA_URL: http://oficina:3100
+      OFICINA_TOKEN_PATH: /oficina/.pixel-agents/standalone-token
+      STATE_PATH: /state/state.json
+    volumes:
+      - dispatcher-state:/state:ro
+      - oficina-home:/oficina:ro
+
   operador:
     build:
       context: ./operador
@@ -177,6 +209,7 @@ volumes:
   projects:
   dispatcher-state:
   operador-home:
+  oficina-home:
 
 networks:
   coolify:
@@ -185,4 +218,6 @@ networks:
   resumen:
     internal: true  # solo estado <-> operador (pedidos de resumen); Canvas no la ve
   publico:
-    internal: true  # solo cloudflared <-> estado: los agentes de Canvas no llegan a la vista ni al botón
+    internal: true  # solo cloudflared <-> estado y oficina: los agentes de Canvas no llegan a la vista ni al botón
+  oficina:
+    internal: true  # solo oficina <-> bridge: el bridge le manda eventos con el token
