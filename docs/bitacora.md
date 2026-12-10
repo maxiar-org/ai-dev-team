@@ -243,3 +243,13 @@ Solución temporal para el piloto: `cloudflared tunnel --url` desde la Mac, que 
 En [agent-playground#13](https://github.com/maxiar-org/agent-playground/issues/13), el dev preguntó en qué idioma debía saludar `greet.sh`. Eduardo respondió «ingles por favor» desde la oficina: el bot publicó la respuesta firmada y sacó `needs:human`. La tarea se retomó sola y terminó en el [PR #14 mergeado](https://github.com/maxiar-org/agent-playground/pull/14).
 
 El fork en producción es `6ec9058`, con cinco parches: el 4 resuelve el «Idle» al conectarse tarde y el 5 permite responder desde la oficina. Quedan superadas esas limitaciones de la entrada anterior. Detalles en el [ADR 0001](architecture/adr/0001-control-center-integracion.md) y el [backlog actualizado](architecture/control-center-discovery.md#8-backlog-ajustado).
+
+## 2026-12-10: Control Center, MVP cerrado
+
+- **Hecho:** CC-001 a CC-009 y CC-011 a CC-013. CC-010 (historial) queda en espera hasta que el uso diario muestre qué hace falta. Estado en el [backlog ajustado](architecture/control-center-discovery.md#8-backlog-ajustado).
+- **Sesiones de la Mac en la oficina del mini-PC:** un hook de Claude manda cada evento a `colector.maxiar.dev` (Access con *service token*) y `oficina-bridge` lo pasa a la oficina, en el área de cada repo ([#60](https://github.com/maxiar-org/ai-dev-team/pull/60)). Las sesiones archivadas se cierran solas a los 30 minutos sin actividad ([#62](https://github.com/maxiar-org/ai-dev-team/pull/62)) y las que esperan una aprobación muestran «Needs approval» ([#63](https://github.com/maxiar-org/ai-dev-team/pull/63), parche 6 del fork). Cómo activarlo: [La oficina](src/content/docs/guia/operacion.md#la-oficina) en la guía de operación.
+- **Lecciones:**
+  - Cloudflare bloquea el User-Agent `Python-urllib` con el error 1010: el hook manda el suyo ([#61](https://github.com/maxiar-org/ai-dev-team/pull/61)).
+  - Archivar una sesión en la app de Claude no dispara `SessionEnd`; por eso el cierre por inactividad.
+  - Claude carga los hooks al abrir la sesión: las sesiones ya abiertas no toman un hook nuevo.
+- **Upstream:** se propusieron la corrección de «Waiting for input» ([pixel-agents#512](https://github.com/pixel-agents-hq/pixel-agents/pull/512)) y un provider push genérico ([pixel-agents#513](https://github.com/pixel-agents-hq/pixel-agents/issues/513)). Si los aceptan, el fork se achica.
