@@ -3,6 +3,9 @@
 Corre aparte (python -m dispatcher.oficina) y solo lee: las tareas activas de state.json y los
 eventos de Canvas. Manda eventos normalizados a POST /api/hooks/openhands de la oficina, el provider
 `openhands` del fork maxiar-org/pixel-agents. Si la oficina se cae, el dispatcher no se entera.
+
+La única escritura es opcional (OFICINA_ACCIONES_TOKEN): responder la pregunta de un agente desde la
+oficina, en oficina_acciones.py.
 """
 
 from __future__ import annotations
@@ -11,8 +14,10 @@ import json
 import re
 import logging
 import os
+import socket
+import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -246,6 +251,24 @@ def slot_names(labels: dict[str, str]) -> dict[str, str]:
     return names
 
 
+def start_acciones(bridge: Bridge, env: Mapping[str, str]) -> None:
+    """Responder desde la oficina (oficina_acciones), solo si hay token: sin él, el bridge solo lee."""
+    token = env.get("OFICINA_ACCIONES_TOKEN", "")
+    if not token:
+        return
+    from .github import GitHubClient
+    from .oficina_acciones import Acciones, serve
+
+    org = env.get("GITHUB_ORG", "maxiar-org")
+    acciones = Acciones(bridge.tracked, GitHubClient(env["GITHUB_TOKEN"], org), org,
+                        env.get("BOT_LOGIN", "maxiar-ai-dev-team-bot"))
+    # Solo en la red interna `oficina`: los agentes de Canvas no llegan a este puerto.
+    host = socket.gethostbyname(env.get("OFICINA_ACCIONES_HOST", "bridge-oficina"))
+    port = int(env.get("OFICINA_ACCIONES_PORT", "8092"))
+    threading.Thread(target=serve(acciones, token, host, port).serve_forever, daemon=True).start()
+    log.info("Respuestas desde la oficina en %s:%d", host, port)
+
+
 def read_token(path: Path) -> str:
     return path.read_text(encoding="utf-8").strip()
 
@@ -271,6 +294,7 @@ def main() -> None:
                                 env.get("PROJECTS_DIR", "/projects"),
                                 slot_names=slot_names(parse_slot_labels(env, parse_slots(env))))
                 log.info("Bridge listo: Canvas → %s", office.base_url)
+                start_acciones(bridge, env)
             bridge.run_once()
             if time.time() - last_report >= report_every:
                 log.info("Contadores: %s · %d conversación(es) en la oficina", bridge.counters, len(bridge.tracked))
