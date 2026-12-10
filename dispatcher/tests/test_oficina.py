@@ -166,7 +166,8 @@ def test_slot_names_come_from_the_bold_part_of_the_label():
 
 
 def test_events_carry_the_slot_nickname(state, office):
-    state[1]({"qr-generator#39": {"repo": "qr-generator", "conversation_id": CONV, "slot": "codex-senior"},
+    state[1]({"qr-generator#39": {"repo": "qr-generator", "number": 39, "role": "fix", "conversation_id": CONV,
+                                  "slot": "codex-senior"},
               "qr-generator#40": {"repo": "qr-generator", "conversation_id": "otra", "slot": "sin-apodo"}})
     canvas = httpx.Client(base_url="http://canvas:8000")
     bridge = Bridge(canvas, httpx.Client(base_url="http://oficina:3100"), state[0], slot_names={"codex-senior": "El Code"})
@@ -176,7 +177,7 @@ def test_events_carry_the_slot_nickname(state, office):
     respx.get("http://canvas:8000/api/conversations/otra/events/search").respond(json={"items": [], "next_page_id": None})
     bridge.run_once()
     names = {(e["session_id"], e["hook_event_name"]): e.get("agent_name") for e in sent(office)}
-    assert names[(CONV, "SessionStart")] == "El Code" and names[(CONV, "ToolStart")] == "El Code"
+    assert names[(CONV, "SessionStart")] == "El Code · #39 fix" and names[(CONV, "ToolStart")] == "El Code · #39 fix"
     assert names[("otra", "SessionStart")] == "sin-apodo"  # sin apodo, el nombre del puesto
 
 

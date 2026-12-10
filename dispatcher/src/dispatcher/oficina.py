@@ -114,7 +114,7 @@ class Bridge:
                 # El área de la oficina es el proyecto (repo), no la carpeta de la tarea.
                 slot = task.get("slot") or ""
                 t = self.tracked[conv_id] = Tracked(cwd=f"{self.projects_dir}/{task['repo']}",
-                                                    name=self.slot_names.get(slot, slot))
+                                                    name=agent_label(self.slot_names.get(slot, slot), task))
                 self._send({"hook_event_name": "SessionStart", "session_id": conv_id, "cwd": t.cwd})
 
         if not self.tracked:
@@ -189,6 +189,16 @@ class Bridge:
         t.open_tools.add(tool_id)
         t.resting = False
         t.tools += 1
+
+
+def agent_label(nickname: str, task: dict[str, Any]) -> str:
+    """El nombre del personaje: el apodo del puesto y la tarea, p. ej. "El Code · #11 dev".
+
+    El repo ya lo muestra la oficina (es el área), así que alcanza con el número y el rol.
+    """
+    if task.get("number") and task.get("role"):
+        return f"{nickname} · #{task['number']} {task['role']}".strip(" ·")
+    return nickname
 
 
 def slot_names(labels: dict[str, str]) -> dict[str, str]:

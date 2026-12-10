@@ -81,6 +81,10 @@ flowchart LR
 - **`oficina-bridge`:** lee las tareas activas y los eventos de Canvas y se los manda a la oficina. Solo lee:
   nunca toca GitHub ni Canvas.
 
+**Qué muestra cada personaje** (pasando el mouse): el apodo del puesto y la tarea (`El Code · #11 dev`), la
+última herramienta (`Running: flutter test`) y el repo. La oficina es de solo lectura: para responderle a un
+agente, usá GitHub (ver "Cuando un agente pregunta" en el flujo del equipo).
+
 **Cómo ver si anda**:
 
 ```bash
