@@ -62,6 +62,51 @@ Si un issue o PR queda con `agent:working` pero no avanza, revisá la conversaci
 liberarla a mano: quitá el label en GitHub y borrá la tarea de `state.json`
 (`docker compose exec dispatcher sh`, el archivo está en `/state/state.json`).
 
+## La oficina
+
+[oficina.maxiar.dev](https://oficina.maxiar.dev) muestra a cada agente que trabaja como un personaje de
+[Pixel Agents](https://github.com/maxiar-org/pixel-agents). La página está detrás de Access, con la política
+"Solo Eduardo". Funcionan dos servicios del compose:
+
+```mermaid
+flowchart LR
+  D[dispatcher] -->|state.json| B[oficina-bridge]
+  C[Canvas] -->|eventos de herramientas| B
+  B -->|hooks openhands| O[oficina]
+  O -->|túnel + Access| E[Eduardo]
+```
+
+- **`oficina`:** Pixel Agents sin terminal, fijado por SHA en `oficina/Dockerfile`. Guarda su configuración y
+  su layout en el volumen `oficina-home`.
+- **`oficina-bridge`:** lee las tareas activas y los eventos de Canvas y se los manda a la oficina. Solo lee:
+  nunca toca GitHub ni Canvas.
+
+**Cómo ver si anda**:
+
+```bash
+docker compose logs --since 1h oficina-bridge   # "Terminó <conv> (<repo>): N herramienta(s)" por tarea
+docker compose logs oficina-bridge | grep Contadores   # una vez por hora: enviados y errores
+```
+
+Si `send_errors` o `canvas_errors` crecen, revisá que `oficina` y `canvas` estén arriba. El bridge se recupera
+solo. Cuando la oficina se reinicia, vuelve a presentarle las conversaciones abiertas.
+
+**Áreas por repo:** al primer arranque se siembran `oficina/layout.json` y `oficina/area-mappings.json`. Cada
+repo tiene su área y su agente se sienta ahí. Para un repo nuevo, pintá su área desde la UI de la oficina
+(**Layout**, con el token del volumen). Para volver al layout del repo, borrá `layout.json` del volumen y
+reiniciá:
+
+```bash
+docker compose exec oficina rm /home/node/.pixel-agents/layout.json && docker compose restart oficina
+```
+
+**Apagarla (rollback):** `docker compose stop oficina oficina-bridge`. El dispatcher y `estado` no dependen de
+ella; solo queda sin respuesta el botón "Ver oficina".
+
+**Actualizar Pixel Agents:** se cambia `PIXEL_SHA` en `oficina/Dockerfile` con un PR, siguiendo
+`docs/fork-patches.md` del fork. Después se despliega con
+`docker compose build oficina && docker compose up -d --no-deps oficina`.
+
 ## Siguiente paso
 
 Para ver qué aprendimos del piloto que dio origen a este equipo, seguí con [Lecciones del piloto](/ai-dev-team/piloto/lecciones/).

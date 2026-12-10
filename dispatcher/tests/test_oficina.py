@@ -157,3 +157,12 @@ def test_new_idle_conversation_is_not_a_turn_end_until_it_works(bridge, office):
     mock_canvas(status="idle", events=[tool("e1", "t1", "completed", "2026-12-10T04:00:00")])
     bridge.run_once()
     assert [e["hook_event_name"] for e in sent(office)][-1] == "TurnEnd"
+
+
+def test_finished_session_logs_how_many_tools_it_showed(bridge, office, state, caplog):
+    mock_canvas(events=[tool("e1", "t1", "completed", "2026-12-10T04:00:00"), tool("e2", "t2", "in_progress", "2026-12-10T04:00:01")])
+    bridge.run_once()
+    state[1]({})
+    with caplog.at_level("INFO", logger="oficina"):
+        bridge.run_once()
+    assert "Terminó 6f1c2d3e (qr-generator): 2 herramienta(s)" in caplog.text
