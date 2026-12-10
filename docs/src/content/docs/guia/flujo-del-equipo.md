@@ -46,6 +46,19 @@ vuelve directo a **tu** review, porque fuiste vos quien lo pidió.
 Hay un tope de **2 rondas automáticas** de cambios y de QA. Si se agota, el dispatcher pone `needs:human` y te pide
 una decisión.
 
+## Cuando un agente pregunta
+
+Si el issue es ambiguo, el dev (o el fix) deja sus preguntas en un comentario, pone `needs:human` y termina; a veces
+deja el trabajo parcial en un PR en borrador. Tenés dos formas de destrabarlo:
+
+- **Responder y sacar `needs:human`.** El dispatcher recuerda que ese agente frenó con una pregunta y, cuando el label
+  desaparece, retoma la tarea con el mismo rol: el agente lee tus comentarios nuevos, sigue y marca el PR listo. Desde
+  ahí el PR pasa a review como siempre.
+- **Responder con `@openhands ...`.** Arranca enseguida con tu comentario como instrucción (y saca `needs:human`).
+
+Ejemplo: en `agent-playground#11` el dev preguntó si "ver los apodos en la oficina" era parte del PR. Alcanza con
+comentar "es solo una verificación manual" y sacar el label.
+
 ## Conflictos automáticos
 
 Si un PR queda con conflictos contra `main` (por ejemplo, porque se mergeó otro PR antes), el dispatcher no espera

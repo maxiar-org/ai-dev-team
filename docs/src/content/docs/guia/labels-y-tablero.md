@@ -18,7 +18,7 @@ lee y los pone; vos normalmente solo ponés el primero de cada issue (`agent:dev
 | `agent:review` | El dispatcher | El reviewer debe revisar este PR |
 | `agent:qa` | El dispatcher | El QA debe probar el comportamiento de este PR |
 | `agent:fix` | El dispatcher | El dev debe atender la review o el QA de este PR |
-| `needs:human` | El dispatcher o un agente | Hace falta una decisión tuya; respondé con `@openhands ...` |
+| `needs:human` | El dispatcher o un agente | Hace falta una decisión tuya; respondé con `@openhands ...`, o respondé la pregunta del agente y sacá el label |
 | `engine:claude` | Vos (opcional) | Fuerza el motor Claude Code para este issue o PR |
 | `engine:codex` | Vos (opcional) | Fuerza el motor Codex para este issue o PR |
 

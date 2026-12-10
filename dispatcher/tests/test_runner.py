@@ -330,3 +330,54 @@ def test_unassignable_review_is_escalated_once(tmp_path, cfg):
     assert "needs:human" in gh.labels(5)
     assert len([b for n, b in gh.posted if n == 5]) == 1
     assert cv.created == []
+
+
+def _dev_asks_question(d, gh, cv, clock):
+    """El dev abre un PR en borrador, pregunta y pone needs:human (como agent-playground#11)."""
+    gh.add_item(Item(REPO, 3, "issue", "Dado", "", frozenset({"agent:dev"})))
+    d.run_once()
+    gh.add_item(Item(REPO, 8, "pr", "Dado", "Closes #3", frozenset(), "agent/3-dado", draft=True))
+    gh.add_labels(REPO, 3, ["needs:human"])
+    cv.status["conv1"] = "finished"
+    clock.now += 600
+    d.run_once()
+
+
+def test_answered_question_resumes_the_dev(tmp_path, cfg):
+    d, gh, cv, ws, clock = make(tmp_path, cfg)
+    _dev_asks_question(d, gh, cv, clock)
+    assert gh.labels(3) == {"needs:human"} and gh.labels(8) == set()
+    d.run_once()
+    assert len(cv.created) == 1  # mientras espere la respuesta, no arranca nada
+
+    gh.remove_label(REPO, 3, "needs:human")  # Eduardo respondió en el issue y sacó el label
+    d.run_once()
+    assert len(cv.created) == 2
+    engine, workdir, prompt = cv.created[1]
+    assert workdir.endswith("qr-generator/issue-3") and "gh pr ready" in prompt
+    assert StateStore(cfg.state_path).load().active[f"{REPO}#3"].trigger == "resume"
+
+    gh.add_item(Item(REPO, 8, "pr", "Dado", "Closes #3", frozenset(), "agent/3-dado"))  # el dev lo marcó listo
+    cv.status["conv2"] = "finished"
+    d.run_once()
+    assert gh.labels(8) == {"agent:review", "engine:codex"}
+    assert StateStore(cfg.state_path).load().awaiting_answer == {}
+
+
+def test_answer_with_mention_does_not_start_twice(tmp_path, cfg):
+    d, gh, cv, ws, clock = make(tmp_path, cfg)
+    _dev_asks_question(d, gh, cv, clock)
+    gh.remove_label(REPO, 3, "needs:human")
+    gh.comments.append(Comment(55, REPO, 3, "maxiar", "@openhands es solo una prueba manual"))
+    d.run_once()
+    assert len(cv.created) == 2
+    assert StateStore(cfg.state_path).load().active[f"{REPO}#3"].trigger == "comment"
+    assert StateStore(cfg.state_path).load().awaiting_answer == {}
+
+
+def test_closed_question_is_forgotten(tmp_path, cfg):
+    d, gh, cv, ws, clock = make(tmp_path, cfg)
+    _dev_asks_question(d, gh, cv, clock)
+    del gh.items[(REPO, 3)]
+    d.run_once()
+    assert StateStore(cfg.state_path).load().awaiting_answer == {}

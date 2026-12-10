@@ -47,6 +47,12 @@ CONFLICT_INSTRUCTION = (
     "tests): integrala con la de este PR. Si no podés combinar ambos lados sin perder algo, no "
     "elijas uno: explicá el problema en un comentario del PR, agregá el label needs:human y terminá."
 )
+RESUME_INSTRUCTION = (
+    "Eduardo respondió las preguntas que dejaste y sacó `needs:human`. Leé sus comentarios nuevos "
+    "(`gh issue view <número> --comments` o `gh pr view <número> --comments`) y seguí con la tarea según "
+    "lo que dijo. Si dejaste el PR en borrador, cuando esté completo marcalo listo con `gh pr ready`: "
+    "sin eso no pasa a review."
+)
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _DEPENDS_LINE = re.compile(r"(?im)^.*\b(?:depende de|depends on|bloqueado por|blocked by)\b.*$")
 
@@ -122,7 +128,12 @@ def decide(
             continue
         conflict_candidates.append(StartTask(item, "fix", "", "conflict", CONFLICT_INSTRUCTION))
     label_candidates.sort(key=lambda c: (ROLE_PRIORITY[c.role], c.item.repo, c.item.number))
-    candidates = [*_comment_candidates(items, comments, state, cfg), *conflict_candidates, *label_candidates]
+    candidates = [
+        *_comment_candidates(items, comments, state, cfg),
+        *conflict_candidates,
+        *label_candidates,
+        *_resume_candidates(items, state),
+    ]
     for candidate in candidates:
         key = candidate.item.key
         if key in busy_items or key in started_items:
@@ -185,4 +196,15 @@ def _label_candidates(items: list[Item], cfg: Config) -> list[StartTask]:
             out.append(StartTask(item, "review", "", "label"))
         elif item.kind == "pr" and LABEL_QA in labels:
             out.append(StartTask(item, "qa", "", "label"))
+    return out
+
+
+def _resume_candidates(items: list[Item], state: State) -> list[StartTask]:
+    """El agente frenó con una pregunta y Eduardo ya sacó needs:human: la tarea sigue sola."""
+    out: list[StartTask] = []
+    for item in sorted(items, key=lambda i: (i.repo, i.number)):
+        role = state.awaiting_answer.get(item.key)
+        if role is None or item.labels & {LABEL_WORKING, LABEL_HUMAN}:
+            continue
+        out.append(StartTask(item, role, "", "resume", RESUME_INSTRUCTION))
     return out
