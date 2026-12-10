@@ -23,6 +23,8 @@ toma issues etiquetados, abre PRs, los revisa con otro modelo y te pide la aprob
 
 Para ver el trabajo en vivo, abre http://localhost:8000/canvas (pide la `CANVAS_API_KEY`).
 
+Para ver al equipo trabajando, abre la **oficina** https://oficina.maxiar.dev (detrás de Access, solo lectura). Cada conversación activa de Canvas aparece como un personaje en el área de su proyecto. Es [Pixel Agents](https://github.com/maxiar-org/pixel-agents) (nuestro fork), alimentado por el bridge `dispatcher/oficina.py`; el diseño está en `docs/architecture/`. Si la oficina se cae, el equipo sigue trabajando igual.
+
 Para ver el estado general, usa el **tablero** https://github.com/orgs/maxiar-org/projects/1. El dispatcher agrega cada issue y PR de los repos en `REPOS` y lo mueve de columna según sus labels: Backlog → Listo para agentes → En curso → En review / Necesita a Eduardo. La columna Hecho la pone la automatización nativa del tablero al cerrar o mergear.
 
 ## Puestos del equipo
