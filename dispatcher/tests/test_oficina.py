@@ -232,3 +232,22 @@ def test_office_restart_brings_back_the_waiting_characters(state, office):
     bridge.run_once()
     assert [e[0] for e in events_of(office, "pregunta-agent-playground-11")] == [
         "SessionStart", "TurnEnd", "SessionStart", "TurnEnd"]
+
+
+def test_office_that_was_down_when_the_bridge_started_gets_everything_once_up(state, office):
+    """Pasó al desplegar: el bridge arrancó antes que la oficina y la pregunta pendiente nunca llegó."""
+    state[1]({}, {"agent-playground#13": "dev"})
+    bridge = Bridge(httpx.Client(base_url="http://canvas:8000"), httpx.Client(base_url="http://oficina:3100"), state[0])
+    health = respx.get("http://oficina:3100/api/health")
+    health.side_effect = httpx.ConnectError("Connection refused")
+    office.side_effect = httpx.ConnectError("Connection refused")
+    bridge.run_once()
+    health.side_effect = None
+    health.respond(json={"pid": 1, "uptime": 2})
+    office.side_effect = None
+    office.respond(text="ok")
+    before = len(office.calls)
+    bridge.run_once()
+    after = [json.loads(c.request.content) for c in office.calls[before:]]
+    assert [(e["session_id"], e["hook_event_name"]) for e in after] == [
+        ("pregunta-agent-playground-13", "SessionStart"), ("pregunta-agent-playground-13", "TurnEnd")]

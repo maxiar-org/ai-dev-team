@@ -34,6 +34,7 @@ TOOL_EVENT = "ACPToolCallEvent"
 RESTING = frozenset({"idle", "paused", "finished", "error", "stuck", "waiting_for_confirmation"})
 # Estados en los que el agente espera una decisión humana (no la tomamos nunca desde acá).
 AWAITING = frozenset({"waiting_for_confirmation"})
+OFFICE_DOWN = ("down", None)  # el último /api/health falló
 
 
 @dataclass
@@ -84,10 +85,15 @@ class Bridge:
         try:
             health = self.office.get("/api/health").json()
         except (httpx.HTTPError, ValueError):
+            # Caída (o todavía arrancando): lo que se mande ahora se pierde, así que cuando vuelva a
+            # responder cuenta como reinicio. Pasó al desplegar: el bridge arrancó antes que la oficina.
+            self.office_seen = OFFICE_DOWN
             return False
         pid, uptime = health.get("pid"), health.get("uptime")
         previous = self.office_seen
         self.office_seen = (pid, uptime)
+        if previous is OFFICE_DOWN:
+            return True
         if previous is None:
             return False
         if pid != previous[0]:
