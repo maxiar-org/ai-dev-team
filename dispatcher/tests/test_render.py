@@ -107,3 +107,15 @@ def test_header_links_the_office_only_when_configured():
     assert "Ver oficina" not in render(build_view(Snapshot(now=NOW)))
     html = render(build_view(Snapshot(now=NOW, health_links={"oficina": "https://oficina.maxiar.dev"})))
     assert '<a class="btn-line" href="https://oficina.maxiar.dev">Ver oficina</a>' in html
+
+
+def test_render_working_slot_shows_activity_and_links_escaped():
+    snap = Snapshot(now=NOW, repos=("qr",), slots=SLOTS3, tz="UTC", org="maxiar-org",
+                    active={"qr#3": {"role": "dev", "slot": "claude-senior", "started_at": NOW - 60, "conversation_id": "6f1c2d3e000040008000000000000001"}},
+                    activity={"qr#3": {"title": "echo <hola>", "tool_kind": "execute", "status": "in_progress"}},
+                    health_links={"canvas": "https://canvas.maxiar.dev", "oficina": "https://oficina.maxiar.dev"})
+    html = render(build_view(snap))
+    assert "Ahora: Ejecuta: echo &lt;hola&gt;" in html and "<hola>" not in html
+    for href in ("https://github.com/maxiar-org/qr/issues/3", "https://oficina.maxiar.dev",
+                 "https://canvas.maxiar.dev/canvas/conversations/6f1c2d3e-0000-4000-8000-000000000001"):
+        assert f'href="{href}"' in html

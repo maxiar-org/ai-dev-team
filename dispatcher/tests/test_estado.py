@@ -281,3 +281,23 @@ def test_api_returns_view_json(tmp_path):
     code, body = page.api()
     data = json.loads(body)
     assert code == 200 and set(data["budget"]) == {"7", "30"} and "slots" in data
+
+
+class FakeCanvas:
+    def __init__(self):
+        self.asked = []
+
+    def last_tool_call(self, conv):
+        self.asked.append(conv)
+        return {"title": "ls", "tool_kind": "execute", "status": "completed", "timestamp": ""} if conv == "c1" else None
+
+
+def test_collector_fills_activity_of_active_tasks(tmp_path):
+    import json
+    state = tmp_path / "s.json"
+    state.write_text(json.dumps({"active": {"qr#1": {"conversation_id": "c1"}, "qr#2": {"conversation_id": "c2"}, "qr#3": {}}}))
+    canvas = FakeCanvas()
+    c = Collector(GH(), None, repos=("qr",), org="maxiar-org", bot_login="bot", ops_repo="ai-dev-team",
+                  state_path=state, metrics_path=tmp_path / "m.csv", checker=lambda: [], expiries={}, canvas=canvas)
+    snap = c.collect(now=1000.0)
+    assert canvas.asked == ["c1", "c2"] and list(snap.activity) == ["qr#1"]

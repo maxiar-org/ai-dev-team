@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
@@ -77,6 +78,7 @@ class Snapshot:
     tz: str = "America/Argentina/Buenos_Aires"
     repo_projects: dict[str, list[dict]] = field(default_factory=dict)
     health_links: dict[str, str] = field(default_factory=dict)
+    activity: dict[str, dict] = field(default_factory=dict)  # "repo#n" -> última herramienta del agente (Canvas)
 
 
 @dataclass
@@ -228,6 +230,44 @@ def _column(stage: str) -> str:
     return {"fix": "Fix", "QA": "QA", "review": "Review", "dev": "Dev", "docs": "Dev"}.get(head, "Por hacer")
 
 
+TOOL_VERBS = {"execute": "Ejecuta", "read": "Lee", "edit": "Edita", "delete": "Borra", "move": "Mueve",
+              "search": "Busca", "fetch": "Descarga", "think": "Piensa"}
+
+
+def _activity_text(last: dict | None, now: float) -> str:
+    """La última herramienta del agente en una línea: "Ahora: Ejecuta flutter test" o "Hace 3 min: Lee pubspec.yaml"."""
+    if not last:
+        return ""
+    title = (last.get("title") or "").split("\n", 1)[0].strip()
+    if len(title) > 80:
+        title = title[:79] + "…"
+    what = f'{TOOL_VERBS.get(last.get("tool_kind"), "Trabaja")}{": " + title if title else ""}'
+    if last.get("status") == "in_progress":
+        return f"Ahora: {what}"
+    try:  # Canvas guarda la hora en UTC, sin zona
+        ts = datetime.fromisoformat(last.get("timestamp") or "").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        return f"Último: {what}"
+    return f"Hace {max(0, int((now - ts) // 60))} min: {what}"
+
+
+def _task_links(snap: Snapshot, key: str, task: dict) -> list[dict]:
+    """Inspector: el issue o PR, la conversación en Canvas y la oficina."""
+    repo, number = key.split("#", 1)
+    kind = "pull" if task.get("kind") == "pr" else "issues"
+    links = [{"title": f"{'PR' if kind == 'pull' else 'Issue'} #{number}",
+              "url": f"https://github.com/{snap.org}/{repo}/{kind}/{number}"}]
+    canvas, conv = snap.health_links.get("canvas"), task.get("conversation_id")
+    if canvas and conv:
+        try:
+            links.append({"title": "Conversación", "url": f"{canvas.rstrip('/')}/canvas/conversations/{uuid.UUID(conv)}"})
+        except ValueError:
+            pass
+    if snap.health_links.get("oficina"):
+        links.append({"title": "Oficina", "url": snap.health_links["oficina"]})
+    return links
+
+
 def _slot_cards(snap: Snapshot, rows: list, limits: list) -> list[dict]:
     tz, now = zone(snap.tz), snap.now
     day = slot_stats(rows, limits, snap.slots, {}, 0.0, now, DAY)
@@ -243,7 +283,9 @@ def _slot_cards(snap: Snapshot, rows: list, limits: list) -> list[dict]:
             status, status_text = "trabajando", "Trabajando"
             role = ROLE_NAMES.get(t.get("role"), t.get("role"))
             detail = f"{role} de {key.replace('#', ' #')} · hace {int((now - active_since) // 60)} min"
+            activity, links = _activity_text(snap.activity.get(key), now), _task_links(snap, key, t)
         else:
+            activity, links = "", []
             status, status_text = ("sin_cupo", f"Sin cupo hasta {_until_text(until, now, tz)}") if until > now else ("libre", "Libre")
             done = [r for r in rows if r.get("puesto") == s.name]
             if done:
@@ -264,6 +306,7 @@ def _slot_cards(snap: Snapshot, rows: list, limits: list) -> list[dict]:
             footer += f" · {imgs} imágenes en 24 h (USD {imgs * snap.image_usd:.2f})".replace(".", ",")
         cards.append({"name": s.name, "engine": s.engine, "label": snap.slot_labels.get(s.name) or f"{s.engine} · {s.tier}",
                       "status": status, "status_text": status_text, "detail": detail, "cells": cells,
+                      "activity": activity, "links": links,
                       "tasks": day[s.name].tasks, "hours": round(day[s.name].minutes / 60, 2),
                       "exhausted": round(day[s.name].exhausted_hours, 2), "footer": footer})
     return cards

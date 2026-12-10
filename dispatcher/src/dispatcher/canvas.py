@@ -105,6 +105,19 @@ class CanvasClient:
             if not page:
                 return len(seen)
 
+    def last_tool_call(self, conversation_id: str) -> dict[str, Any] | None:
+        """La herramienta más reciente que usó el agente (título, tipo, estado y hora), o None.
+
+        Canvas 1.24 no encuentra ACPToolCallEvent con el filtro `kind`: se pide lo último del agente y se filtra acá."""
+        params = {"source": "agent", "sort_order": "TIMESTAMP_DESC", "limit": 20}
+        resp = self.http.get(f"/api/conversations/{conversation_id}/events/search", params=params)
+        resp.raise_for_status()
+        for e in resp.json().get("items", []):
+            if e.get("kind") == "ACPToolCallEvent":
+                return {"title": e.get("title") or "", "tool_kind": e.get("tool_kind") or "other",
+                        "status": e.get("status") or "", "timestamp": e.get("timestamp") or ""}
+        return None
+
     def final_response(self, conversation_id: str) -> str:
         resp = self.http.get(f"/api/conversations/{conversation_id}/agent_final_response")
         resp.raise_for_status()
