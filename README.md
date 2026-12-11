@@ -164,7 +164,7 @@ Los MCP servers son herramientas extra que reciben los agentes (Claude y Codex) 
 |---|---|---|
 | `playwright` | `npx -y @playwright/mcp`, con el Chromium del sistema, headless | QA y capturas: navegar la app, hacer clic y sacar capturas |
 | `dart` | `dart mcp-server`, que viene con el SDK de la imagen | Análisis, LSP, pub.dev, errores en tiempo de ejecución, árbol de widgets y hot reload en proyectos Dart y Flutter |
-| `image` | `mcp-image-gemini`: envoltorio de `mcp-image@0.14.0` con Gemini (ver `canvas/`) | Generar y editar imágenes con cualquier motor, incluido Claude. **Tiene costo por imagen** y necesita `GEMINI_API_KEY` en `.env` |
+| `image` | `mcp-image-gemini`: envoltorio de `mcp-image@0.20.1` con Gemini (ver `canvas/`) | Generar y editar imágenes con cualquier motor, incluido Claude. **Tiene costo por imagen** y necesita `GEMINI_API_KEY` en `.env` |
 
 **Dónde se configuran:** en **`BASE_MCP_CONFIG`**, en [`dispatcher/src/dispatcher/config.py`](dispatcher/src/dispatcher/config.py).
 - El dispatcher los manda en cada `create_conversation`.
