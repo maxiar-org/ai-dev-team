@@ -2,7 +2,8 @@
 # Flutter (web + tests) y GitHub CLI. Los agentes ACP corren dentro de este contenedor.
 FROM ghcr.io/openhands/agent-canvas:1.53.0
 
-ARG FLUTTER_CHANNEL=stable
+# Versión fija de Flutter (un tag de stable): subirla es un PR de este repo, no un efecto del rebuild.
+ARG FLUTTER_VERSION=3.50.3
 
 USER root
 RUN apt-get update \
@@ -18,7 +19,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Enlaces en /usr/local/bin: las shells de login reinician el PATH e ignoran el ENV de abajo.
-RUN git clone --depth 1 --branch "${FLUTTER_CHANNEL}" https://github.com/flutter/flutter.git /opt/flutter \
+RUN git clone --depth 1 --branch "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git /opt/flutter \
  && chown -R openhands:openhands /opt/flutter \
  && ln -s /opt/flutter/bin/flutter /usr/local/bin/flutter \
  && ln -s /opt/flutter/bin/dart /usr/local/bin/dart

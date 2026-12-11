@@ -11,4 +11,4 @@ export GEMINI_API_KEY
 export IMAGE_PROVIDER=gemini
 export IMAGE_OUTPUT_DIR="${IMAGE_OUTPUT_DIR:-/tmp/mcp-image}"
 mkdir -p "$IMAGE_OUTPUT_DIR"
-exec npx -y mcp-image@0.14.0
+exec npx -y mcp-image@0.20.1

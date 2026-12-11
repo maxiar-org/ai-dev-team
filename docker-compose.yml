@@ -65,7 +65,7 @@ services:
       - ./pilot:/pilot
 
   cloudflared:
-    image: cloudflare/cloudflared:2026.9.3
+    image: cloudflare/cloudflared:2026.12.0
     restart: unless-stopped
     command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 run
     networks: [default, coolify, publico]  # coolify: *.maxiar.dev al proxy de Coolify; publico: estado, oficina y colector
