@@ -1,5 +1,5 @@
 # Operador del AI Dev Team: Claude Code con Remote Control, para operar el stack desde el celular.
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 
 # Versiones fijas: subirlas es un PR de este repo, no un efecto del rebuild.
 ARG CLAUDE_CODE_VERSION=2.1.341

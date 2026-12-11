@@ -78,14 +78,14 @@ docker compose logs -f dispatcher
 
 - **Claude (cuenta Pro del piloto):**
   1. En una ventana de incógnito, con sesión iniciada **solo** en la cuenta Pro, ejecuta:
-     `docker run --rm -it node:22-slim sh -c "apt-get update -qq >/dev/null && apt-get install -y -qq ca-certificates >/dev/null && npm i -g @anthropic-ai/claude-code >/dev/null && claude setup-token"`
+     `docker run --rm -it node:24-slim sh -c "apt-get update -qq >/dev/null && apt-get install -y -qq ca-certificates >/dev/null && npm i -g @anthropic-ai/claude-code >/dev/null && claude setup-token"`
   2. Abre la URL que imprime en esa ventana.
   3. El navegador muestra un **código**: pégalo de vuelta en la terminal.
   4. La terminal imprime el token final (`sk-ant-oat01-…`). Ese va en `CLAUDE_CODE_OAUTH_TOKEN`. Dura 1 año.
 - **Codex (ChatGPT):**
   1. Habilita el login por código de dispositivo en la configuración de seguridad de ChatGPT.
   2. Ejecuta (la imagen slim no trae certificados raíz, por eso se instala `ca-certificates`):
-     `docker run --rm -it -v "$PWD:/out" node:22-slim sh -c "apt-get update -qq >/dev/null && apt-get install -y -qq ca-certificates >/dev/null && npm i -g @openai/codex >/dev/null && codex login --device-auth && node -e 'process.stdout.write(JSON.stringify(require(\"/root/.codex/auth.json\")))' > /out/codex_auth.json"`
+     `docker run --rm -it -v "$PWD:/out" node:24-slim sh -c "apt-get update -qq >/dev/null && apt-get install -y -qq ca-certificates >/dev/null && npm i -g @openai/codex >/dev/null && codex login --device-auth && node -e 'process.stdout.write(JSON.stringify(require(\"/root/.codex/auth.json\")))' > /out/codex_auth.json"`
   3. Copia el contenido de `codex_auth.json` en `CODEX_AUTH_JSON` y borra el archivo: `rm codex_auth.json`.
 - **Respaldo pagado (API de Anthropic, tope USD 100):**
   1. Agrega `ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}` al servicio `canvas` del compose.
