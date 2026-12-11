@@ -1,4 +1,4 @@
-"""Cliente mínimo de la API REST de OpenHands Agent Canvas (1.24)."""
+"""Cliente mínimo de la API REST de OpenHands Agent Canvas (1.24 a 1.53)."""
 
 from __future__ import annotations
 

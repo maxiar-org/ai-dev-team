@@ -253,3 +253,16 @@ El fork en producción es `6ec9058`, con cinco parches: el 4 resuelve el «Idle�
   - Archivar una sesión en la app de Claude no dispara `SessionEnd`; por eso el cierre por inactividad.
   - Claude carga los hooks al abrir la sesión: las sesiones ya abiertas no toman un hook nuevo.
 - **Upstream:** se propusieron la corrección de «Waiting for input» ([pixel-agents#512](https://github.com/pixel-agents-hq/pixel-agents/pull/512)) y un provider push genérico ([pixel-agents#513](https://github.com/pixel-agents-hq/pixel-agents/issues/513)). Si los aceptan, el fork se achica.
+
+## 2026-12-11: Canvas 1.24.0 → 1.53.0
+
+- **Por qué:** 29 versiones de atraso, con fixes de seguridad (DNS rebinding y CSWSH en los servidores locales, session key fuera de argv, parches de Debian) y adaptadores ACP más nuevos (agent-server 1.49.6 → 1.68.0). El repo `OpenHands/agent-canvas` está archivado; Canvas ahora sale de `OpenHands/OpenHands`, pero la imagen sigue en `ghcr.io/openhands/agent-canvas`.
+- **Compatibilidad comprobada** con un Canvas de prueba en el mini-PC, en la red del stack y llamado desde el contenedor del dispatcher:
+  - mismo usuario (`openhands`, 10001), entrypoint, `tini`, `chromium` y variables (`LOCAL_BACKEND_API_KEY`, `OH_SESSION_API_KEYS_0`, `OH_SECRET_KEY`, `AGENT_CANVAS_DISABLE_TELEMETRY`);
+  - el nuevo filtro de `Host` acepta `canvas:8000`, y los pedidos sin clave siguen dando 401;
+  - con `CanvasClient` se crearon conversaciones de Claude y Gemini: llegaron a `finished`, crearon el archivo, devolvieron la respuesta final y los `ACPToolCallEvent`, y cargaron los MCP `dart` y `playwright`.
+- **Cambios observados:**
+  - en 1.53 el filtro `kind=ACPToolCallEvent` de `events/search` ya funciona; el workaround por `source=agent` se mantiene porque sigue andando;
+  - el esquema de settings pasa de v6 a v10: antes de desplegar hay que respaldar el volumen `canvas-state`, por si hace falta volver a 1.24;
+  - la imagen pasa de 8,3 GB a 2,8 GB.
+- **Codex no se probó en el Canvas de prueba:** su refresh token rota, y usar una copia del login podía invalidar el de producción. Se prueba después del despliegue.

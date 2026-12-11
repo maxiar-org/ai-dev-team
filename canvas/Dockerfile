@@ -1,6 +1,6 @@
 # Agent Canvas con las herramientas que necesitan los agentes del piloto:
 # Flutter (web + tests) y GitHub CLI. Los agentes ACP corren dentro de este contenedor.
-FROM ghcr.io/openhands/agent-canvas:1.24.0
+FROM ghcr.io/openhands/agent-canvas:1.53.0
 
 ARG FLUTTER_CHANNEL=stable
 
