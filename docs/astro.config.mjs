@@ -11,6 +11,11 @@ export default defineConfig({
 		mermaid({
 			theme: 'neutral',
 			autoTheme: true,
+			// Mermaid 12 cambió el layout y el aspecto por defecto: así se conservan los de Mermaid 11.
+			mermaidConfig: {
+				layout: 'dagre',
+				look: 'classic',
+			},
 		}),
 		starlight({
 			title: 'AI Dev Team',
