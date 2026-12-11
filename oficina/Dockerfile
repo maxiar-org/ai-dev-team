@@ -3,7 +3,7 @@
 # Se fija por SHA del fork: actualizar PIXEL_SHA es un PR de este repo (docs/fork-patches.md del fork).
 ARG PIXEL_SHA=6195dd59d5b4da8c34f361650b856ea5a27cac02
 
-FROM node:22-bookworm-slim AS build
+FROM node:24-bookworm-slim AS build
 ARG PIXEL_SHA
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
  && rm -rf /var/lib/apt/lists/*
@@ -15,7 +15,7 @@ RUN git init -q . \
 # --ignore-scripts: sin husky ni node-pty (la oficina corre con --no-terminal).
 RUN npm ci --ignore-scripts && npm run build
 
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 ARG PIXEL_SHA
 LABEL org.opencontainers.image.source="https://github.com/maxiar-org/pixel-agents" \
       org.opencontainers.image.revision="${PIXEL_SHA}"
