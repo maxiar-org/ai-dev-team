@@ -1,3 +1,4 @@
+import shutil
 from datetime import date
 
 import httpx
@@ -33,7 +34,9 @@ def test_bad_expiry_dates_are_ignored():
     assert parse_expiry("2027-01-01") == date(2027, 1, 1)
 
 
-def test_missing_or_garbage_heartbeat_fails_cleanly(tmp_path):
+def test_missing_or_garbage_heartbeat_fails_cleanly(tmp_path, monkeypatch):
+    # Disco fijo al 50%: si no, el test depende de cuán lleno esté el disco de quien lo corre.
+    monkeypatch.setattr("dispatcher.watchdog.shutil.disk_usage", lambda _: shutil._ntuple_diskusage(100, 50, 50))
     hb = tmp_path / "heartbeat"
     with respx.mock:
         respx.get("http://canvas:8000/api/conversations/count").respond(200, json=0)
