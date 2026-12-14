@@ -119,3 +119,7 @@ def test_render_working_slot_shows_activity_and_links_escaped():
     for href in ("https://github.com/maxiar-org/qr/issues/3", "https://oficina.maxiar.dev",
                  "https://canvas.maxiar.dev/canvas/conversations/6f1c2d3e-0000-4000-8000-000000000001"):
         assert f'href="{href}"' in html
+
+
+def test_budget_enlaza_metricas():
+    assert 'href="/metricas?rango=30"' in render(full_view(), "30")
