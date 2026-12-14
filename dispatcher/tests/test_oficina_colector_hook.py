@@ -6,6 +6,8 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from dispatcher.oficina_colector import clean
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
@@ -14,11 +16,36 @@ hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook)
 
 
+@pytest.fixture(autouse=True)
+def outside_claude(monkeypatch):
+    # Si los tests corren desde una sesión de Claude, su directorio de proyecto no tiene que colarse.
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+
+
 def test_session_start_sends_only_the_folder_name():
     event = hook.translate({"hook_event_name": "SessionStart", "session_id": "abc", "cwd": "/Users/eduardo/dev/nikito"})
     assert event == {"hook_event_name": "SessionStart", "session_id": "mac-abc", "cwd": "/mac/nikito",
                      "agent_name": "Eduardo · Claude"}
     assert clean(event) is not None  # el colector lo acepta
+
+
+def test_area_is_the_repo_even_from_a_subfolder(tmp_path):
+    repo = tmp_path / "ai-dev-team"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "dispatcher" / "src").mkdir(parents=True)
+    assert hook.project_folder(str(repo / "dispatcher" / "src")) == "ai-dev-team"
+    loose = tmp_path / "notas"
+    loose.mkdir()
+    assert hook.project_folder(str(loose)) == "notas"  # sin repo, la carpeta misma
+    assert hook.project_folder("") == "claude"
+
+
+def test_project_dir_wins_over_the_current_folder(tmp_path, monkeypatch):
+    repo = tmp_path / "fs-search"
+    (repo / ".git").mkdir(parents=True)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(repo))
+    event = hook.translate({"hook_event_name": "Stop", "session_id": "s", "cwd": "/tmp"})
+    assert event["cwd"] == "/mac/fs-search"
 
 
 def test_tool_titles_never_carry_contents():

@@ -60,12 +60,27 @@ def title_for(tool: str, args: dict[str, Any]) -> str:
 ASK_TOOL = "AskUserQuestion"
 
 
+def project_folder(cwd: str) -> str:
+    """El nombre del repo de la sesión, que define su área en la oficina.
+
+    Parte del directorio del proyecto (CLAUDE_PROJECT_DIR) o del cwd, y sube hasta la raíz del repo de git:
+    una sesión que hizo `cd dispatcher/src` sigue en el área de su repo. Sin repo, la carpeta misma.
+    """
+    start = Path(os.environ.get("CLAUDE_PROJECT_DIR") or cwd or "")
+    if not start.name:
+        return "claude"
+    for folder in (start, *start.parents):
+        if (folder / ".git").exists():
+            return folder.name or start.name
+    return start.name
+
+
 def translate(raw: dict[str, Any]) -> dict[str, Any] | None:
     """El evento de Claude en el protocolo de la oficina, o None si no se manda."""
     name, sid = raw.get("hook_event_name"), raw.get("session_id")
     if not isinstance(sid, str) or not sid:
         return None
-    folder = Path(str(raw.get("cwd") or "")).name or "claude"
+    folder = project_folder(str(raw.get("cwd") or ""))
     # cwd va en todos: si el colector cerró la sesión por inactividad, la vuelve a presentar en su área.
     base = {"session_id": f"mac-{sid}", "agent_name": AGENT_NAME, "cwd": f"/mac/{folder}"}
     tool_id = str(raw.get("tool_use_id") or f"t-{sid}")

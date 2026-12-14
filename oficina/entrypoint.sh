@@ -8,9 +8,14 @@ mkdir -p "$dir"
 if [ ! -f "$dir/config.json" ]; then
   printf '%s\n' '{"standalone":{"watchAllSessions":true,"showAreas":true}}' > "$dir/config.json"
 fi
-if [ ! -f "$dir/layout.json" ]; then
-  cp /app/oficina/layout.json "$dir/layout.json"
-fi
+# El layout del repo reemplaza al guardado solo si trae un layoutRevision mayor (por ejemplo, la sala
+# común): la oficina es de solo lectura, así que no hay ediciones de la UI que perder.
+node -e '
+const fs = require("fs");
+const [image, saved] = process.argv.slice(1);
+const rev = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")).layoutRevision ?? 0; } catch { return -1; } };
+if (!fs.existsSync(saved) || rev(image) > rev(saved)) fs.copyFileSync(image, saved);
+' /app/oficina/layout.json "$dir/layout.json"
 # Cada repo se sienta en su área (el bridge usa /projects/<repo> como directorio). Solo si todavía
 # no hay asignaciones: las que se cambien desde la UI quedan.
 node -e '
