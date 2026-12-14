@@ -266,3 +266,8 @@ El fork en producción es `6ec9058`, con cinco parches: el 4 resuelve el «Idle�
   - el esquema de settings pasa de v6 a v10: antes de desplegar hay que respaldar el volumen `canvas-state`, por si hace falta volver a 1.24;
   - la imagen pasa de 8,3 GB a 2,8 GB.
 - **Codex no se probó en el Canvas de prueba:** su refresh token rota, y usar una copia del login podía invalidar el de producción. Se prueba después del despliegue.
+
+## 2026-12-13: tablero de métricas
+
+- **Qué:** página `/metricas` en estado.maxiar.dev, con rango de 7, 30 o 90 días y filtro por proyecto. Responde cuánto tarda un issue, cuánto retrabajo hay, cuánto cuesta y cómo rinde cada motor. Sirve para decidir Claude contra Codex y para tener números si el equipo se muestra afuera.
+- **Cómo:** sale de `metrics.csv` y de la búsqueda de GitHub que ya hacía `estado`, ahora de 90 días, paginada y con los PRs cerrados sin merge. No usa LLM ni guarda nada nuevo. Diseño en [el spec](superpowers/specs/2026-12-13-tablero-metricas-design.md).

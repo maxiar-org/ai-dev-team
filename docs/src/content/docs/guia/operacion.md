@@ -46,6 +46,19 @@ Imprime tres tablas en Markdown: tareas y costo por motor (con el máximo de tar
 horas), cantidad de tareas por resultado (`pr_abierto`, `aprobado`, `qa_ok`, `needs_human`, …) y qué PRs están
 mergeados.
 
+El tablero de métricas está en https://estado.maxiar.dev/metricas (o con el botón **Ver métricas** de la sección de
+consumo). Se filtra con `?rango=7`, `30` o `90` y `&proyecto=<repo>`, y `/api/metricas` devuelve lo mismo en JSON. Mide
+cada issue terminado, es decir, con un PR de agente mergeado que tiene `Closes #N`:
+
+- **Hasta el merge:** desde la primera conversación del issue hasta el merge. El tiempo en Backlog no cuenta.
+- **Espera tuya:** desde que terminó el último agente hasta que mergeaste.
+- **Retrabajo:** un `VEREDICTO: CAMBIOS`, un `QA: FALLA` o un pedido tuyo con `@openhands`. Si no hubo ninguno, el
+  issue cuenta como «sin retrabajo».
+- **Costo:** el real (el fijo de cada puesto repartido por minutos) y el equivalente en API, para comparar con lo que
+  costaría sin suscripciones.
+
+Todo se desglosa por el motor que programó el issue y por semana.
+
 ## Agregar un proyecto nuevo
 
 1. `scripts/sync-labels.sh maxiar-org/<repo>` — crea o actualiza los labels del equipo en ese repo.

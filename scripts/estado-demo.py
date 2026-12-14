@@ -1,7 +1,7 @@
 """Renderiza la vista de estado con datos de ejemplo, para compararla con el diseño sin la mini-PC.
 
 Uso: cd dispatcher && uv run python ../scripts/estado-demo.py /ruta/de/salida
-Escribe estado-7.html y estado-30.html.
+Escribe estado-7.html, estado-30.html y metricas.html.
 """
 
 import sys
@@ -9,7 +9,9 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from dispatcher.models import Item, Slot
+from dispatcher.metricas import build_metricas
 from dispatcher.render import render_all
+from dispatcher.render_metricas import render_metricas
 from dispatcher.view import AppInfo, PRInfo, Snapshot, build_view
 from dispatcher.watchdog import Check
 
@@ -70,7 +72,8 @@ def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for rango, html in render_all(build_view(snap)).items():
         (out / f"estado-{rango}.html").write_text(html.replace("__EDAD__", "12").replace("__AVISO__", ""), encoding="utf-8")
-    print(f"Escribí {out}/estado-7.html y estado-30.html")
+    (out / "metricas.html").write_text(render_metricas(build_metricas(snap, 30, None), NOW), encoding="utf-8")
+    print(f"Escribí {out}/estado-7.html, estado-30.html y metricas.html")
 
 
 if __name__ == "__main__":

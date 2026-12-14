@@ -325,3 +325,63 @@ def test_collector_busca_90_dias_y_no_mergeados(tmp_path):
     assert any("is:pr is:closed is:unmerged" in q for q in gh.queries)
     assert all(q.endswith(f">={since}") for q in gh.queries)
     assert [u["number"] for u in snap.unmerged] == [12] and [m["number"] for m in snap.merged] == [9]
+
+
+from dispatcher.view import Snapshot as _Snap
+
+
+def _metricas_page():
+    page = Page()
+    page.update("<p>x</p>", generated_at=0.0, snap=_Snap(now=1_800_000_000.0, repos=("qr",)))
+    return page
+
+
+def test_metricas_render_desde_snapshot():
+    code, html = _metricas_page().metricas("30", None)
+    assert code == 200 and "Métricas" in html and "Últimos 30 días" in html
+
+
+def test_metricas_api_json():
+    code, body = _metricas_page().metricas_api("90", "qr")
+    data = json.loads(body)
+    assert code == 200 and data["days"] == 90 and data["repo"] == "qr"
+
+
+def test_metricas_parametros_invalidos():
+    page = _metricas_page()
+    code, html = page.metricas("365", "<script>")
+    assert code == 200 and "<script>" not in html and "Últimos 30 días · todos los proyectos" in html
+    data = json.loads(page.metricas_api("abc", "otro")[1])
+    assert data["days"] == 30 and data["repo"] is None
+
+
+def test_metricas_antes_de_cargar():
+    page = Page()
+    code, html = page.metricas("30", None)
+    assert code == 200 and "Cargando" in html
+    assert page.metricas_api("30", None)[0] == 503
+
+
+def test_refresh_guarda_snapshot(tmp_path):
+    page = Page()
+    refresh(page, collector(tmp_path, SearchGH()), 1000.0)
+    assert page.snap is not None and page.metricas("7", None)[0] == 200
+
+
+def test_rutas_http_de_metricas():
+    import threading
+    import urllib.request
+
+    from dispatcher.estado import serve
+
+    srv = serve(_metricas_page(), 0, host="127.0.0.1")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        html = urllib.request.urlopen(f"{base}/metricas?rango=7&proyecto=qr").read().decode()
+        assert "Últimos 7 días · qr" in html
+        data = json.loads(urllib.request.urlopen(f"{base}/api/metricas?rango=90").read())
+        assert data["days"] == 90
+    finally:
+        srv.shutdown()
+        srv.server_close()

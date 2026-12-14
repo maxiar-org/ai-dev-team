@@ -121,6 +121,8 @@ Todo corre en Docker Compose en la mini-PC. En el host solo está Docker.
 
   Costo por proyecto: el fijo de cada puesto se reparte según los minutos que trabajó en cada proyecto en el rango, más las imágenes de sus tareas; el fijo de un puesto sin trabajo queda en "sin asignar".
 
+  **Métricas:** https://estado.maxiar.dev/metricas (botón «Ver métricas» en consumo), con `?rango=7|30|90` (30 por defecto) y `&proyecto=<repo>`; `GET /api/metricas` devuelve lo mismo en JSON. Por issue terminado (un PR de agente mergeado con `Closes #N`): tiempo desde la primera conversación hasta el merge, espera tuya (desde que terminó el último agente hasta el merge), retrabajo (`VEREDICTO: CAMBIOS`, `QA: FALLA` o un pedido tuyo con `@openhands`), costo real y costo equivalente en API, desglosado por el motor que programó y por semana. Diseño: `docs/superpowers/specs/2026-12-13-tablero-metricas-design.md`.
+
   Para revisar el diseño sin la mini-PC: `cd dispatcher && uv run python ../scripts/estado-demo.py /tmp/estado` y abrir los HTML.
 - **Ver a los agentes:** https://canvas.maxiar.dev (login de Cloudflare Access con tu email).
 - **Hablar con el operador:** en la app de Claude o en claude.ai/code, abre la sesión de Remote Control **"operador"**. Es Claude Code corriendo en la mini-PC, con el conocimiento de `CLAUDE.md` y los skills `/estado` y `/desplegar`.
