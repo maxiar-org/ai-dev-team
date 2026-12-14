@@ -105,10 +105,12 @@ Si `send_errors` o `canvas_errors` crecen, revisá que `oficina` y `canvas` est�
 solo. Cuando la oficina se reinicia, vuelve a presentarle las conversaciones abiertas.
 
 **Las sesiones de la Mac:** las sesiones de Claude Code de la Mac de Eduardo también aparecen, como
-**Eduardo · Claude**, cada una en el área de su repo (por el nombre de la carpeta; las demás, en un asiento libre).
+**Claude · *título de la conversación*** (o **Eduardo · Claude** mientras no tiene título), cada una en el área
+de su repo. El repo sale de la raíz de git del proyecto, así que una sesión
+que entró a una subcarpeta sigue en su área. Los proyectos sin área van a la sala común.
 Un hook de Claude manda cada evento a `colector.maxiar.dev`, detrás de Access con un *service token*, y
 `oficina-bridge` lo pasa a la oficina. Solo viaja el tipo de herramienta y un título corto (el comando, el nombre
-del archivo, el patrón o el host), nunca contenidos ni respuestas. Cuando una herramienta espera que la apruebes,
+del archivo, el patrón o el host) y el título de la conversación; nunca contenidos ni respuestas. Cuando una herramienta espera que la apruebes,
 el personaje muestra **Needs approval** hasta que respondas en la Mac. Cuando Claude termina un turno o te hace
 una pregunta con opciones, muestra **Waiting for input**: en una sesión de la Mac, le toca a Eduardo. Para activarlo:
 
@@ -128,9 +130,11 @@ El hook nunca frena a Claude: manda en segundo plano y, si falla, no pasa nada. 
 están de acuerdo en el formato.
 
 **Áreas por repo:** al primer arranque se siembran `oficina/layout.json` y `oficina/area-mappings.json`. Cada
-repo tiene su área y su agente se sienta ahí. Para un repo nuevo, pintá su área desde la UI de la oficina
-(**Layout**, con el token del volumen). Para volver al layout del repo, borrá `layout.json` del volumen y
-reiniciá:
+repo tiene su área y su agente se sienta ahí. La **sala común**, abajo en la sala de ai-dev-team, no tiene área:
+ahí se sientan los proyectos sin área, por ejemplo uno local de la Mac, y los que no entran en la suya. Si
+`oficina/layout.json` trae un `layoutRevision` mayor que el guardado, al arrancar reemplaza al del volumen. Para
+un repo nuevo, pintá su área desde la UI de la oficina (**Layout**, con el token del volumen). Para volver al
+layout del repo, borrá `layout.json` del volumen y reiniciá:
 
 ```bash
 docker compose exec oficina rm /home/node/.pixel-agents/layout.json && docker compose restart oficina

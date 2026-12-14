@@ -83,3 +83,12 @@ En la prueba en vivo, dos sesiones archivadas desde la app de Claude quedaron co
   hacia la oficina solo lo lleva `SessionStart`.
 - Cuando la oficina se reinicia, el bridge avisa al colector y cada sesión se vuelve a presentar con su próximo evento.
 - Una sesión cerrada por inactividad se olvida a las 24 horas.
+
+## Addendum (2026-12-13): título de la conversación, área por repo y sala común
+
+- **Nombre del personaje:** `agent_name` pasa a ser `Claude · <título de la conversación>`, cortado a 40 caracteres (el límite del parche 3 del fork). El título es el que Eduardo le puso a la sesión (`custom-title` en el transcript) o, si no, el que generó Claude (`ai-title`). Sin título, sigue `Eduardo · Claude`. Sirve para distinguir dos sesiones del mismo repo.
+- **Qué viaja:** el título es un resumen de la conversación, así que esto amplía la regla de «nunca contenidos». Eduardo lo aprobó el 2026-12-13: va a su oficina, detrás de Access, y solo él la ve. El texto de los prompts, las respuestas y las salidas sigue sin viajar.
+- **Cómo se lee:** el hook lee el transcript (`transcript_path`) en `SessionStart` y en cada `Stop`, en el proceso de segundo plano. Guarda el título por sesión en `~/.cache/oficina-colector/titles/` para que todos los eventos manden el mismo nombre, y lo borra en `SessionEnd`.
+- **Área por repo:** `cwd = /mac/<repo>`, con la raíz de git del proyecto (`CLAUDE_PROJECT_DIR` o el `cwd`) y no la carpeta actual. Una sesión que entró a una subcarpeta sigue en su área.
+- **Sala común:** los proyectos sin área, como uno local de la Mac, se sientan en la sala común del layout: asientos sin área, que la oficina prefiere para los directorios sin área.
+
