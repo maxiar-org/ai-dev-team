@@ -38,7 +38,7 @@ def test_tool_titles_never_carry_contents():
 def test_turns_and_ends():
     base = {"session_id": "s"}
     assert hook.translate({**base, "hook_event_name": "PostToolUse", "tool_use_id": "tu1"})["tool_id"] == "tu1"
-    assert hook.translate({**base, "hook_event_name": "Stop"})["awaiting_input"] is False
+    assert hook.translate({**base, "hook_event_name": "Stop"})["awaiting_input"] is True  # le toca a Eduardo
     idle = hook.translate({**base, "hook_event_name": "Notification", "notification_type": "idle_prompt"})
     assert idle["awaiting_input"] is True
     assert hook.translate({**base, "hook_event_name": "Notification", "notification_type": "other"}) is None
@@ -48,6 +48,15 @@ def test_turns_and_ends():
                         "agent_name": hook.AGENT_NAME, "cwd": "/mac/claude"}
     assert hook.translate({**base, "hook_event_name": "SessionEnd", "reason": "logout"})["reason"] == "logout"
     assert hook.translate({"hook_event_name": "Stop"}) is None  # sin sesión, nada
+
+
+def test_a_question_with_options_waits_for_eduardo():
+    base = {"session_id": "s", "tool_name": "AskUserQuestion", "tool_use_id": "tu9",
+            "tool_input": {"questions": [{"question": "¿Seguimos?"}]}}
+    asked = hook.translate({**base, "hook_event_name": "PreToolUse"})
+    assert asked == {"hook_event_name": "TurnEnd", "awaiting_input": True, "session_id": "mac-s",
+                     "agent_name": hook.AGENT_NAME, "cwd": "/mac/claude"}
+    assert hook.translate({**base, "hook_event_name": "PostToolUse"}) is None
 
 
 def test_config_parsing(tmp_path):
