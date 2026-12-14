@@ -20,11 +20,13 @@ from .canvas import CanvasClient
 from .config import DEFAULT_SLOTS, parse_slot_costs, parse_slot_labels, parse_slots
 from .coolify import CoolifyClient
 from .github import GitHubClient
+from .metricas import RANGOS, build_metricas
 from .metrics import LimitLog, MetricsLog
 from .models import LABEL_HUMAN
 from .resumen_client import ResumenClient
 from .summary import NOTICE_MARK, period_data
 from .render import render_all
+from .render_metricas import render_metricas
 from .view import AGE_MARK, PRInfo, Snapshot, awaits_human, build_view
 from .watchdog import parse_expiry, run_checks
 
@@ -46,7 +48,7 @@ class Collector:
         self.search_every = search_every
         self.health_links = dict(health_links or {})
         self.canvas = canvas  # CanvasClient: la última herramienta de cada tarea activa (inspector)
-        self._period: tuple[float, list, list] | None = None  # (cuándo, cerrados, mergeados): búsquedas de GitHub cacheadas
+        self._period: tuple[float, list, list, list] | None = None  # (cuándo, cerrados, mergeados, sin merge): búsquedas de GitHub cacheadas
         self._views: tuple[float, dict] | None = None  # (cuándo, vistas de Projects por repo)
 
     def period(self, since: str) -> tuple[list, list, list, list]:
@@ -136,13 +138,14 @@ class Collector:
                 snap.limits = LimitLog(self.limits_path).read()
             try:
                 if self._period is None or now - self._period[0] >= self.search_every:
-                    since = datetime.fromtimestamp(now - 30 * 86400, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    since = datetime.fromtimestamp(now - 90 * 86400, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                     closed = self.github.search_since(f"org:{self.org} is:issue is:closed closed:>={since}")
                     merged = self.github.search_since(f"org:{self.org} is:pr is:merged merged:>={since}")
-                    self._period = (now, closed, merged)
+                    unmerged = self.github.search_since(f"org:{self.org} is:pr is:closed is:unmerged closed:>={since}")
+                    self._period = (now, closed, merged, unmerged)
             finally:
                 if self._period is not None:  # si GitHub falla, se muestran los datos de la última búsqueda buena
-                    snap.closed, snap.merged = self._period[1], self._period[2]
+                    snap.closed, snap.merged, snap.unmerged = self._period[1], self._period[2], self._period[3]
 
         def vistas() -> None:
             try:
@@ -170,14 +173,46 @@ class Page:
         self.html = {"7": "<!doctype html><meta charset=utf-8><p>Cargando…</p>"}
         self.generated_at = time.time()
         self.view = None
+        self.snap = None  # último Snapshot: /metricas se arma en cada pedido con sus parámetros
         self.lock = threading.Lock()  # el hilo de recolección y los pedidos HTTP la actualizan
 
-    def update(self, html: str | dict[str, str], generated_at: float, view=None) -> None:
+    def update(self, html: str | dict[str, str], generated_at: float, view=None, snap=None) -> None:
         with self.lock:
             self.html = dict(html) if isinstance(html, dict) else {"7": html}
             self.generated_at = generated_at
             if view is not None:
                 self.view = view
+            if snap is not None:
+                self.snap = snap
+
+    def _metricas(self, rango: str, proyecto: str | None) -> dict | None:
+        with self.lock:
+            snap = self.snap
+        if snap is None:
+            return None
+        rango = rango if rango in RANGOS else "30"
+        return build_metricas(snap, int(rango), proyecto if proyecto in snap.repos else None)
+
+    def metricas(self, rango: str, proyecto: str | None) -> tuple[int, str]:
+        try:
+            m = self._metricas(rango, proyecto)
+            if m is None:
+                return 200, '<!doctype html><meta charset=utf-8><meta http-equiv="refresh" content="10"><p>Cargando…</p>'
+            return 200, render_metricas(m, self.generated_at)
+        except Exception as exc:
+            log.exception("No pude armar las métricas")
+            return 500, ('<!doctype html><meta charset=utf-8><p>No pude armar las métricas: '
+                         f"{escape(type(exc).__name__)}: {escape(str(exc)[:200])}</p><p><a href=\"/\">Volver al estado</a></p>")
+
+    def metricas_api(self, rango: str, proyecto: str | None) -> tuple[int, bytes]:
+        try:
+            m = self._metricas(rango, proyecto)
+            if m is None:
+                return 503, b'{"error": "sin datos"}'
+            return 200, json.dumps(m, default=str, ensure_ascii=False).encode()
+        except Exception as exc:
+            log.exception("No pude armar las métricas")
+            return 500, json.dumps({"error": f"{type(exc).__name__}: {exc}"[:200]}, ensure_ascii=False).encode()
 
     def body(self, now: float, notice: str | None = None, rango: str = "7") -> str:
         aviso = f'<p class="bad">Aviso: {escape(notice[:300])}</p>' if notice else ""
@@ -204,8 +239,9 @@ def parse_health_links(raw: str) -> dict[str, str]:
 def refresh(page: Page, collector, now: float) -> None:
     """Regenera la página; si algo falla, muestra el error en lugar de dejar la versión vieja congelada."""
     try:
-        view = build_view(collector.collect(now))
-        page.update(render_all(view), now, view)
+        snap = collector.collect(now)
+        view = build_view(snap)
+        page.update(render_all(view), now, view, snap)
     except Exception as exc:
         log.exception("No pude armar la vista")
         with page.lock:
@@ -276,9 +312,16 @@ def serve(page: Page, port: int, collector=None, resumen=None, expected_origin: 
             if url.path == "/api/estado":
                 code, body = page.api()
                 return self._send(code, body, "application/json; charset=utf-8")
+            query = parse_qs(url.query)
+            if url.path in ("/metricas", "/api/metricas"):
+                rango, proyecto = query.get("rango", ["30"])[0], query.get("proyecto", [None])[0]
+                if url.path == "/api/metricas":
+                    code, body = page.metricas_api(rango, proyecto)
+                    return self._send(code, body, "application/json; charset=utf-8")
+                code, html = page.metricas(rango, proyecto)
+                return self._send(code, html.encode(), "text/html; charset=utf-8")
             if page.view is not None and (page.view.summary or {}).get("status") == "running":
                 refresh_summary(page, resumen, time.time())
-            query = parse_qs(url.query)
             notice = query.get("error", [None])[0]
             rango = query.get("rango", ["7"])[0]
             self._send(200, page.body(time.time(), notice, rango).encode(), "text/html; charset=utf-8")

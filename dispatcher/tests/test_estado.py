@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dispatcher.estado import Collector, Page, handle_post, refresh_summary
@@ -206,6 +207,8 @@ class SearchGH(GH):
         self.calls += 1
         if self.fail:
             raise RuntimeError("search caído")
+        if "is:unmerged" in query:
+            return []
         if "is:pr" in query:
             return [{"repo": "qr", "number": 9, "created_at": "2026-10-12T01:00:00Z", "merged_at": "2026-10-12T03:00:00Z", "closes": 1}]
         return [{"repo": "qr", "number": 1, "closed_at": "2026-10-12T03:00:00Z", "labels": []}]
@@ -238,9 +241,9 @@ def test_period_searches_are_cached(tmp_path):
     c = collector(tmp_path, gh)
     c.collect(now=1000.0)
     c.collect(now=1500.0)
-    assert gh.calls == 2
+    assert gh.calls == 3
     c.collect(now=1700.0)
-    assert gh.calls == 4
+    assert gh.calls == 6
 
 
 def test_period_cache_survives_search_error(tmp_path):
@@ -301,3 +304,108 @@ def test_collector_fills_activity_of_active_tasks(tmp_path):
                   state_path=state, metrics_path=tmp_path / "m.csv", checker=lambda: [], expiries={}, canvas=canvas)
     snap = c.collect(now=1000.0)
     assert canvas.asked == ["c1", "c2"] and list(snap.activity) == ["qr#1"]
+
+
+def test_collector_busca_90_dias_y_no_mergeados(tmp_path):
+    class RecordingGH(SearchGH):
+        def __init__(self):
+            super().__init__()
+            self.queries = []
+
+        def search_since(self, query):
+            self.queries.append(query)
+            if "is:unmerged" in query:
+                return [{"repo": "qr", "number": 12, "closes": 4, "merged_at": None}]
+            return super().search_since(query)
+
+    gh = RecordingGH()
+    now = 1_800_000_000.0
+    snap = collector(tmp_path, gh).collect(now=now)
+    since = datetime.fromtimestamp(now - 90 * 86400, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert any("is:pr is:closed is:unmerged" in q for q in gh.queries)
+    assert all(q.endswith(f">={since}") for q in gh.queries)
+    assert [u["number"] for u in snap.unmerged] == [12] and [m["number"] for m in snap.merged] == [9]
+
+
+from dispatcher.view import Snapshot as _Snap
+
+
+def _metricas_page():
+    page = Page()
+    page.update("<p>x</p>", generated_at=0.0, snap=_Snap(now=1_800_000_000.0, repos=("qr",)))
+    return page
+
+
+def test_metricas_render_desde_snapshot():
+    code, html = _metricas_page().metricas("30", None)
+    assert code == 200 and "Métricas" in html and "Últimos 30 días" in html
+
+
+def test_metricas_api_json():
+    code, body = _metricas_page().metricas_api("90", "qr")
+    data = json.loads(body)
+    assert code == 200 and data["days"] == 90 and data["repo"] == "qr"
+
+
+def test_metricas_parametros_invalidos():
+    page = _metricas_page()
+    code, html = page.metricas("365", "<script>")
+    assert code == 200 and "<script>" not in html and "Últimos 30 días · todos los proyectos" in html
+    data = json.loads(page.metricas_api("abc", "otro")[1])
+    assert data["days"] == 30 and data["repo"] is None
+
+
+def test_metricas_antes_de_cargar():
+    page = Page()
+    code, html = page.metricas("30", None)
+    assert code == 200 and "Cargando" in html
+    assert page.metricas_api("30", None)[0] == 503
+
+
+def test_refresh_guarda_snapshot(tmp_path):
+    page = Page()
+    refresh(page, collector(tmp_path, SearchGH()), 1000.0)
+    assert page.snap is not None and page.metricas("7", None)[0] == 200
+
+
+def test_rutas_http_de_metricas():
+    import threading
+    import urllib.request
+
+    from dispatcher.estado import serve
+
+    srv = serve(_metricas_page(), 0, host="127.0.0.1")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        html = urllib.request.urlopen(f"{base}/metricas?rango=7&proyecto=qr").read().decode()
+        assert "Últimos 7 días · qr" in html
+        data = json.loads(urllib.request.urlopen(f"{base}/api/metricas?rango=90").read())
+        assert data["days"] == 90
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_metricas_error_muestra_mensaje_en_vez_de_cortar():
+    snap = _Snap(now=1_800_000_000.0, repos=("qr",), slots=(Slot("gemini", "gemini", "senior"),),
+                 metrics=[{"repo": "qr", "numero": "1", "rol": "dev", "puesto": "gemini",
+                           "inicio": "2027-01-15T00:00:00+00:00", "duracion_min": "abc"}])
+    page = Page()
+    page.update("<p>x</p>", 0.0, snap=snap)
+    code, html = page.metricas("30", None)
+    assert code == 500 and "No pude armar las métricas" in html and "ValueError" in html
+    code, body = page.metricas_api("30", None)
+    assert code == 500 and "ValueError" in json.loads(body)["error"]
+
+
+def test_refresh_fallido_conserva_el_ultimo_snapshot(tmp_path):
+    page = Page()
+    refresh(page, collector(tmp_path, SearchGH()), 1000.0)
+
+    class Broken:
+        def collect(self, now):
+            raise RuntimeError("caído")
+
+    refresh(page, Broken(), 2000.0)
+    assert page.snap is not None and page.metricas("30", None)[0] == 200

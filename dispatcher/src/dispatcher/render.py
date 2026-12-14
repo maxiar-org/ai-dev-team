@@ -303,7 +303,8 @@ def _budget(view: View, rango: str) -> str:
     b = view.budget.get(rango)
     seg = "".join(f'<a href="?rango={r}"{" aria-current=\"page\"" if r == rango else ""}>{r} días</a>' for r in RANGES)
     head = (f'<div class="sec-head"><div><h2 id="h-consumo">Consumo y presupuesto</h2><span class="muted">De metrics.csv y '
-            f'limits.csv. El costo fijo se prorratea por día.</span></div><nav class="seg-ctl" aria-label="Período">{seg}</nav></div>')
+            f'limits.csv. El costo fijo se prorratea por día.</span></div><div class="pills"><a class="btn-line" '
+            f'href="/metricas?rango={rango}">Ver métricas</a><nav class="seg-ctl" aria-label="Período">{seg}</nav></div></div>')
     errors = _err(view, "salud", "consumo")
     if not b:
         return f'<section class="card" aria-labelledby="h-consumo">{head}{errors}</section>'

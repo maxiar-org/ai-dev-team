@@ -220,10 +220,19 @@ class GitHubClient:
         mine = [c.get("body") or "" for c in comments if (c.get("user") or {}).get("login") == login]
         return mine[-1] if mine else None
     def search_since(self, query: str) -> list[dict]:
-        resp = self.http.get("/search/issues", params={"q": query, "per_page": 100})
-        resp.raise_for_status()
+        items: list[dict] = []
+        url: str | None = "/search/issues"
+        params: dict | None = {"q": query, "per_page": 100}
+        for _ in range(10):  # la búsqueda de GitHub no da más de 1000 resultados
+            resp = self.http.get(url, params=params)
+            resp.raise_for_status()
+            items.extend(resp.json().get("items", []))
+            url = resp.links.get("next", {}).get("url")
+            params = None  # la URL "next" ya trae los parámetros
+            if not url:
+                break
         out = []
-        for i in resp.json().get("items", []):
+        for i in items:
             closes = CLOSES_RE.search(i.get("body") or "")
             out.append({"repo": i["repository_url"].rsplit("/", 1)[-1], "number": i["number"], "title": i["title"],
                         "url": i["html_url"], "closed_at": i.get("closed_at"), "state": i.get("state"),
