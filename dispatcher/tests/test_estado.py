@@ -385,3 +385,27 @@ def test_rutas_http_de_metricas():
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_metricas_error_muestra_mensaje_en_vez_de_cortar():
+    snap = _Snap(now=1_800_000_000.0, repos=("qr",), slots=(Slot("gemini", "gemini", "senior"),),
+                 metrics=[{"repo": "qr", "numero": "1", "rol": "dev", "puesto": "gemini",
+                           "inicio": "2027-01-15T00:00:00+00:00", "duracion_min": "abc"}])
+    page = Page()
+    page.update("<p>x</p>", 0.0, snap=snap)
+    code, html = page.metricas("30", None)
+    assert code == 500 and "No pude armar las métricas" in html and "ValueError" in html
+    code, body = page.metricas_api("30", None)
+    assert code == 500 and "ValueError" in json.loads(body)["error"]
+
+
+def test_refresh_fallido_conserva_el_ultimo_snapshot(tmp_path):
+    page = Page()
+    refresh(page, collector(tmp_path, SearchGH()), 1000.0)
+
+    class Broken:
+        def collect(self, now):
+            raise RuntimeError("caído")
+
+    refresh(page, Broken(), 2000.0)
+    assert page.snap is not None and page.metricas("30", None)[0] == 200

@@ -194,16 +194,25 @@ class Page:
         return build_metricas(snap, int(rango), proyecto if proyecto in snap.repos else None)
 
     def metricas(self, rango: str, proyecto: str | None) -> tuple[int, str]:
-        m = self._metricas(rango, proyecto)
-        if m is None:
-            return 200, '<!doctype html><meta charset=utf-8><meta http-equiv="refresh" content="10"><p>Cargando…</p>'
-        return 200, render_metricas(m, self.generated_at)
+        try:
+            m = self._metricas(rango, proyecto)
+            if m is None:
+                return 200, '<!doctype html><meta charset=utf-8><meta http-equiv="refresh" content="10"><p>Cargando…</p>'
+            return 200, render_metricas(m, self.generated_at)
+        except Exception as exc:
+            log.exception("No pude armar las métricas")
+            return 500, ('<!doctype html><meta charset=utf-8><p>No pude armar las métricas: '
+                         f"{escape(type(exc).__name__)}: {escape(str(exc)[:200])}</p><p><a href=\"/\">Volver al estado</a></p>")
 
     def metricas_api(self, rango: str, proyecto: str | None) -> tuple[int, bytes]:
-        m = self._metricas(rango, proyecto)
-        if m is None:
-            return 503, b'{"error": "sin datos"}'
-        return 200, json.dumps(m, default=str, ensure_ascii=False).encode()
+        try:
+            m = self._metricas(rango, proyecto)
+            if m is None:
+                return 503, b'{"error": "sin datos"}'
+            return 200, json.dumps(m, default=str, ensure_ascii=False).encode()
+        except Exception as exc:
+            log.exception("No pude armar las métricas")
+            return 500, json.dumps({"error": f"{type(exc).__name__}: {exc}"[:200]}, ensure_ascii=False).encode()
 
     def body(self, now: float, notice: str | None = None, rango: str = "7") -> str:
         aviso = f'<p class="bad">Aviso: {escape(notice[:300])}</p>' if notice else ""
@@ -236,7 +245,6 @@ def refresh(page: Page, collector, now: float) -> None:
     except Exception as exc:
         log.exception("No pude armar la vista")
         with page.lock:
-            page.snap = None
             page.view = None  # que refresh_summary no vuelva a dibujar la vista vieja encima del error
         page.update('<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width">'
                     '<meta http-equiv="refresh" content="60"><p>⚠️ No pude armar la vista: '
