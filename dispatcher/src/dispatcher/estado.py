@@ -46,7 +46,7 @@ class Collector:
         self.search_every = search_every
         self.health_links = dict(health_links or {})
         self.canvas = canvas  # CanvasClient: la última herramienta de cada tarea activa (inspector)
-        self._period: tuple[float, list, list] | None = None  # (cuándo, cerrados, mergeados): búsquedas de GitHub cacheadas
+        self._period: tuple[float, list, list, list] | None = None  # (cuándo, cerrados, mergeados, sin merge): búsquedas de GitHub cacheadas
         self._views: tuple[float, dict] | None = None  # (cuándo, vistas de Projects por repo)
 
     def period(self, since: str) -> tuple[list, list, list, list]:
@@ -136,13 +136,14 @@ class Collector:
                 snap.limits = LimitLog(self.limits_path).read()
             try:
                 if self._period is None or now - self._period[0] >= self.search_every:
-                    since = datetime.fromtimestamp(now - 30 * 86400, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    since = datetime.fromtimestamp(now - 90 * 86400, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                     closed = self.github.search_since(f"org:{self.org} is:issue is:closed closed:>={since}")
                     merged = self.github.search_since(f"org:{self.org} is:pr is:merged merged:>={since}")
-                    self._period = (now, closed, merged)
+                    unmerged = self.github.search_since(f"org:{self.org} is:pr is:closed is:unmerged closed:>={since}")
+                    self._period = (now, closed, merged, unmerged)
             finally:
                 if self._period is not None:  # si GitHub falla, se muestran los datos de la última búsqueda buena
-                    snap.closed, snap.merged = self._period[1], self._period[2]
+                    snap.closed, snap.merged, snap.unmerged = self._period[1], self._period[2], self._period[3]
 
         def vistas() -> None:
             try:

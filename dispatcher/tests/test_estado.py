@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dispatcher.estado import Collector, Page, handle_post, refresh_summary
@@ -206,6 +207,8 @@ class SearchGH(GH):
         self.calls += 1
         if self.fail:
             raise RuntimeError("search caído")
+        if "is:unmerged" in query:
+            return []
         if "is:pr" in query:
             return [{"repo": "qr", "number": 9, "created_at": "2026-10-12T01:00:00Z", "merged_at": "2026-10-12T03:00:00Z", "closes": 1}]
         return [{"repo": "qr", "number": 1, "closed_at": "2026-10-12T03:00:00Z", "labels": []}]
@@ -238,9 +241,9 @@ def test_period_searches_are_cached(tmp_path):
     c = collector(tmp_path, gh)
     c.collect(now=1000.0)
     c.collect(now=1500.0)
-    assert gh.calls == 2
+    assert gh.calls == 3
     c.collect(now=1700.0)
-    assert gh.calls == 4
+    assert gh.calls == 6
 
 
 def test_period_cache_survives_search_error(tmp_path):
@@ -301,3 +304,24 @@ def test_collector_fills_activity_of_active_tasks(tmp_path):
                   state_path=state, metrics_path=tmp_path / "m.csv", checker=lambda: [], expiries={}, canvas=canvas)
     snap = c.collect(now=1000.0)
     assert canvas.asked == ["c1", "c2"] and list(snap.activity) == ["qr#1"]
+
+
+def test_collector_busca_90_dias_y_no_mergeados(tmp_path):
+    class RecordingGH(SearchGH):
+        def __init__(self):
+            super().__init__()
+            self.queries = []
+
+        def search_since(self, query):
+            self.queries.append(query)
+            if "is:unmerged" in query:
+                return [{"repo": "qr", "number": 12, "closes": 4, "merged_at": None}]
+            return super().search_since(query)
+
+    gh = RecordingGH()
+    now = 1_800_000_000.0
+    snap = collector(tmp_path, gh).collect(now=now)
+    since = datetime.fromtimestamp(now - 90 * 86400, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert any("is:pr is:closed is:unmerged" in q for q in gh.queries)
+    assert all(q.endswith(f">={since}") for q in gh.queries)
+    assert [u["number"] for u in snap.unmerged] == [12] and [m["number"] for m in snap.merged] == [9]

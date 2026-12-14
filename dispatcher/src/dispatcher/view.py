@@ -74,6 +74,7 @@ class Snapshot:
     exhausted: dict[str, float] = field(default_factory=dict)
     closed: list[dict] = field(default_factory=list)
     merged: list[dict] = field(default_factory=list)
+    unmerged: list[dict] = field(default_factory=list)  # PRs cerrados sin merge
     image_usd: float = 0.04
     tz: str = "America/Argentina/Buenos_Aires"
     repo_projects: dict[str, list[dict]] = field(default_factory=dict)

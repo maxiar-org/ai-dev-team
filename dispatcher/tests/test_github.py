@@ -229,3 +229,18 @@ def test_client_errors_are_not_retried():
     with pytest.raises(httpx.HTTPStatusError):
         gh.add_labels("qr", 14, ["agent:review"])
     assert denied.call_count == 1
+
+
+def _search_item(n):
+    return {"number": n, "title": f"T{n}", "html_url": f"https://github.com/maxiar-org/qr/pull/{n}",
+            "repository_url": "https://api.github.com/repos/maxiar-org/qr", "body": "", "labels": []}
+
+
+@respx.mock
+def test_search_since_pagina(gh):
+    page2 = "https://api.github.com/search/issues?q=x&page=2"
+    respx.get(page2).respond(json={"items": [_search_item(2)]})
+    respx.get("https://api.github.com/search/issues", params={"q": "is:pr x"}).respond(
+        json={"items": [_search_item(1)]}, headers={"Link": f'<{page2}>; rel="next"'})
+    items = gh.search_since("is:pr x")
+    assert [i["number"] for i in items] == [1, 2]
