@@ -57,6 +57,9 @@ def title_for(tool: str, args: dict[str, Any]) -> str:
     return text[:MAX_TITLE]
 
 
+ASK_TOOL = "AskUserQuestion"
+
+
 def translate(raw: dict[str, Any]) -> dict[str, Any] | None:
     """El evento de Claude en el protocolo de la oficina, o None si no se manda."""
     name, sid = raw.get("hook_event_name"), raw.get("session_id")
@@ -68,6 +71,11 @@ def translate(raw: dict[str, Any]) -> dict[str, Any] | None:
     tool_id = str(raw.get("tool_use_id") or f"t-{sid}")
     if name == "SessionStart":
         return {"hook_event_name": "SessionStart", **base}
+    if name == "PreToolUse" and raw.get("tool_name") == ASK_TOOL:
+        # Una pregunta con opciones: Claude espera la respuesta de Eduardo, no corre una herramienta.
+        return {"hook_event_name": "TurnEnd", "awaiting_input": True, **base}
+    if name in ("PostToolUse", "PostToolUseFailure") and raw.get("tool_name") == ASK_TOOL:
+        return None  # la respuesta llegó; lo próximo que haga Claude lo saca de la espera
     if name == "PreToolUse":
         tool = str(raw.get("tool_name") or "")
         args = raw.get("tool_input") if isinstance(raw.get("tool_input"), dict) else {}
@@ -76,7 +84,9 @@ def translate(raw: dict[str, Any]) -> dict[str, Any] | None:
     if name in ("PostToolUse", "PostToolUseFailure"):
         return {"hook_event_name": "ToolEnd", "tool_id": tool_id, **base}
     if name == "Stop":
-        return {"hook_event_name": "TurnEnd", "awaiting_input": False, **base}
+        # En una sesión interactiva, todo turno que termina espera a Eduardo, haya preguntado o no.
+        # La notificación idle_prompt no llega en todos los clientes (la extensión de VS Code no la manda).
+        return {"hook_event_name": "TurnEnd", "awaiting_input": True, **base}
     if name == "Notification" and raw.get("notification_type") == "idle_prompt":
         return {"hook_event_name": "TurnEnd", "awaiting_input": True, **base}
     if name == "Notification" and raw.get("notification_type") == "permission_prompt":
