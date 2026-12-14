@@ -105,11 +105,12 @@ Si `send_errors` o `canvas_errors` crecen, revisá que `oficina` y `canvas` est�
 solo. Cuando la oficina se reinicia, vuelve a presentarle las conversaciones abiertas.
 
 **Las sesiones de la Mac:** las sesiones de Claude Code de la Mac de Eduardo también aparecen, como
-**Eduardo · Claude**, cada una en el área de su repo. El repo sale de la raíz de git del proyecto, así que una sesión
+**Claude · *título de la conversación*** (o **Eduardo · Claude** mientras no tiene título), cada una en el área
+de su repo. El repo sale de la raíz de git del proyecto, así que una sesión
 que entró a una subcarpeta sigue en su área. Los proyectos sin área van a la sala común.
 Un hook de Claude manda cada evento a `colector.maxiar.dev`, detrás de Access con un *service token*, y
 `oficina-bridge` lo pasa a la oficina. Solo viaja el tipo de herramienta y un título corto (el comando, el nombre
-del archivo, el patrón o el host), nunca contenidos ni respuestas. Cuando una herramienta espera que la apruebes,
+del archivo, el patrón o el host) y el título de la conversación; nunca contenidos ni respuestas. Cuando una herramienta espera que la apruebes,
 el personaje muestra **Needs approval** hasta que respondas en la Mac. Cuando Claude termina un turno o te hace
 una pregunta con opciones, muestra **Waiting for input**: en una sesión de la Mac, le toca a Eduardo. Para activarlo:
 

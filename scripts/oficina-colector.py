@@ -6,7 +6,7 @@ Claude Code lo corre en cada evento con el JSON por stdin. Lo traduce al protoco
 aparte: el hook termina enseguida y siempre con código 0, así nunca frena a Claude.
 
 Solo viaja lo de la tabla del spec: tipo de herramienta, un título corto (comando, nombre de archivo,
-patrón o host) y el nombre de la carpeta. Nunca contenidos, salidas ni prompts.
+patrón o host), el nombre de la carpeta y el título de la conversación. Nunca contenidos, salidas ni prompts.
 
 Configuración: ~/.config/oficina-colector.env (0600) con COLECTOR_URL, CF_ACCESS_CLIENT_ID,
 CF_ACCESS_CLIENT_SECRET y COLECTOR_TOKEN. Sin ese archivo, no hace nada.
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -27,6 +28,9 @@ from urllib.parse import urlparse
 
 CONFIG = Path.home() / ".config" / "oficina-colector.env"
 AGENT_NAME = "Eduardo · Claude"
+TITLED_PREFIX = "Claude · "
+MAX_NAME = 40  # el largo máximo de agent_name en la oficina (fork, parche 3)
+TITLES = Path.home() / ".cache" / "oficina-colector" / "titles"
 MAX_TITLE = 60
 # Con el User-Agent de urllib, Cloudflare corta el pedido como bot (error 1010) antes de Access.
 USER_AGENT = "oficina-colector/1"
@@ -75,14 +79,66 @@ def project_folder(cwd: str) -> str:
     return start.name
 
 
-def translate(raw: dict[str, Any]) -> dict[str, Any] | None:
+def transcript_title(path: str) -> str:
+    """El título de la sesión en su transcript: el que le puso Eduardo o, si no, el que generó Claude."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        return ""
+    for kind, field in ((b"custom-title", "customTitle"), (b"ai-title", "aiTitle")):
+        found = [m.start() for m in re.finditer(rb'"type":\s*"' + kind + rb'"', data)]
+        if not found:
+            continue
+        end = found[-1]
+        start = data.rfind(b"\n", 0, end) + 1
+        stop = data.find(b"\n", end)
+        try:
+            title = json.loads(data[start:stop if stop >= 0 else None]).get(field)
+        except ValueError:
+            continue
+        if isinstance(title, str) and title.strip():
+            return " ".join(title.split())
+    return ""
+
+
+def name_for(title: str) -> str:
+    """El nombre del personaje: el título de la conversación, para distinguir dos sesiones del mismo repo."""
+    if not title:
+        return AGENT_NAME
+    name = TITLED_PREFIX + title
+    return name if len(name) <= MAX_NAME else name[:MAX_NAME - 1].rstrip() + "…"
+
+
+def session_name(raw: dict[str, Any], cache: Path = TITLES) -> str:
+    """El nombre de la sesión. El título se lee del transcript al empezar y al terminar cada turno, y se guarda
+    por sesión para los demás eventos: todos tienen que mandar el mismo nombre."""
+    sid = str(raw.get("session_id") or "")
+    if not sid or "/" in sid:
+        return AGENT_NAME
+    file = cache / sid
+    name = raw.get("hook_event_name")
+    if name in ("SessionStart", "Stop") and raw.get("transcript_path"):
+        title = transcript_title(str(raw["transcript_path"]))
+        if title:
+            cache.mkdir(parents=True, exist_ok=True)
+            file.write_text(title, encoding="utf-8")
+    try:
+        return name_for(file.read_text(encoding="utf-8").strip())
+    except OSError:
+        return AGENT_NAME
+    finally:
+        if name == "SessionEnd":
+            file.unlink(missing_ok=True)
+
+
+def translate(raw: dict[str, Any], agent_name: str = AGENT_NAME) -> dict[str, Any] | None:
     """El evento de Claude en el protocolo de la oficina, o None si no se manda."""
     name, sid = raw.get("hook_event_name"), raw.get("session_id")
     if not isinstance(sid, str) or not sid:
         return None
     folder = project_folder(str(raw.get("cwd") or ""))
     # cwd va en todos: si el colector cerró la sesión por inactividad, la vuelve a presentar en su área.
-    base = {"session_id": f"mac-{sid}", "agent_name": AGENT_NAME, "cwd": f"/mac/{folder}"}
+    base = {"session_id": f"mac-{sid}", "agent_name": agent_name, "cwd": f"/mac/{folder}"}
     tool_id = str(raw.get("tool_use_id") or f"t-{sid}")
     if name == "SessionStart":
         return {"hook_event_name": "SessionStart", **base}
@@ -135,7 +191,8 @@ def post(event: dict[str, Any], cfg: dict[str, str]) -> None:
 
 def main() -> None:
     try:
-        event = translate(json.load(sys.stdin))
+        raw = json.load(sys.stdin)
+        event = translate(raw)
         cfg = read_config()
         if event is None or not all(cfg.get(k) for k in
                                     ("COLECTOR_URL", "COLECTOR_TOKEN", "CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET")):
@@ -146,6 +203,10 @@ def main() -> None:
         devnull = os.open(os.devnull, os.O_RDWR)
         for fd in (0, 1, 2):
             os.dup2(devnull, fd)  # sin esto, Claude esperaría a que se cierre la salida
+        try:
+            event["agent_name"] = session_name(raw)  # acá, en segundo plano: leer el transcript lleva tiempo
+        except Exception:
+            pass
         if event["hook_event_name"] == "ToolEnd":
             time.sleep(0.3)  # que no le gane al ToolStart, que va en otro proceso
         try:

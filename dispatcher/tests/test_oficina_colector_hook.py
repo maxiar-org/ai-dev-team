@@ -134,3 +134,41 @@ def test_post_sends_its_own_user_agent(monkeypatch):
     assert req.full_url == "https://c.example/eventos"
     assert req.get_header("User-agent") == "oficina-colector/1"  # con el de urllib, Cloudflare corta con 1010
     assert req.get_header("Cf-access-client-id") == "i" and req.get_header("Authorization") == "Bearer t"
+
+
+def transcript(tmp_path, *entries):
+    path = tmp_path / "sesion.jsonl"
+    path.write_text("".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
+    return str(path)
+
+
+def test_title_prefers_the_one_eduardo_set(tmp_path):
+    path = transcript(tmp_path,
+                      {"type": "custom-title", "customTitle": "Mi nombre"},
+                      {"type": "user", "message": {"content": "hola"}},
+                      {"type": "ai-title", "aiTitle": "Título generado"})
+    assert hook.transcript_title(path) == "Mi nombre"
+    only_ai = transcript(tmp_path, {"type": "ai-title", "aiTitle": "Viejo"}, {"type": "ai-title", "aiTitle": " Nuevo\n título "})
+    assert hook.transcript_title(only_ai) == "Nuevo título"  # el último, en una línea
+    assert hook.transcript_title(str(tmp_path / "no-existe.jsonl")) == ""
+
+
+def test_name_fits_the_office():
+    assert hook.name_for("") == hook.AGENT_NAME
+    assert hook.name_for("Apodos de la oficina") == "Claude · Apodos de la oficina"
+    long = hook.name_for("Potencial comercial de Dev-AI-Team y algo más")
+    assert len(long) == 40 and long.endswith("…")
+
+
+def test_every_event_of_a_session_carries_the_same_name(tmp_path):
+    cache = tmp_path / "titles"
+    path = transcript(tmp_path, {"type": "ai-title", "aiTitle": "Sala común"})
+    assert hook.session_name({"session_id": "s1", "hook_event_name": "SessionStart", "transcript_path": path},
+                             cache) == "Claude · Sala común"
+    # Los demás eventos no leen el transcript: usan el título guardado.
+    assert hook.session_name({"session_id": "s1", "hook_event_name": "PreToolUse"}, cache) == "Claude · Sala común"
+    assert hook.session_name({"session_id": "s2", "hook_event_name": "PreToolUse"}, cache) == hook.AGENT_NAME
+    assert hook.session_name({"session_id": "s1", "hook_event_name": "SessionEnd"}, cache) == "Claude · Sala común"
+    assert not (cache / "s1").exists()  # al cerrar la sesión se borra
+    assert hook.session_name({"session_id": "../x", "hook_event_name": "Stop", "transcript_path": path},
+                             cache) == hook.AGENT_NAME
