@@ -144,8 +144,10 @@ El hook nunca frena a Claude: manda en segundo plano y, si falla, no pasa nada. 
 están de acuerdo en el formato.
 
 **Áreas por repo:** al primer arranque se siembran `oficina/layout.json` y `oficina/area-mappings.json`. Cada
-repo tiene su área y su agente se sienta ahí. La **sala común**, abajo en la sala de ai-dev-team, no tiene área:
-ahí se sientan los proyectos sin área, por ejemplo uno local de la Mac, y los que no entran en la suya. Si
+repo tiene su área y su agente se sienta ahí. La **sala común** ocupa todo el ancho de abajo, con 8 escritorios,
+y no tiene área: ahí se sientan los proyectos sin área, por ejemplo uno local de la Mac, y los que no entran en
+la suya. Un personaje que no trabaja pasea solo dentro de su área, o de la sala común si no tiene (parche 7 del
+fork). Por eso todo el piso fuera de la sala común, puertas incluidas, tiene que tener área. Si
 `oficina/layout.json` trae un `layoutRevision` mayor que el guardado, al arrancar reemplaza al del volumen. Para
 un repo nuevo, pintá su área desde la UI de la oficina (**Layout**, con el token del volumen). Para volver al
 layout del repo, borrá `layout.json` del volumen y reiniciá:
