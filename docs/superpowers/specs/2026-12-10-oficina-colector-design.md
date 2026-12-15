@@ -92,3 +92,8 @@ En la prueba en vivo, dos sesiones archivadas desde la app de Claude quedaron co
 - **Área por repo:** `cwd = /mac/<repo>`, con la raíz de git del proyecto (`CLAUDE_PROJECT_DIR` o el `cwd`) y no la carpeta actual. Una sesión que entró a una subcarpeta sigue en su área.
 - **Sala común:** los proyectos sin área, como uno local de la Mac, se sientan en la sala común del layout: asientos sin área, que la oficina prefiere para los directorios sin área.
 
+## Addendum (2026-12-15): sesiones abiertas y quietas
+
+- **Al abrir, retomar o limpiar una sesión** (`SessionStart` con `source` distinto de `compact`), el hook manda después un `TurnEnd` con `awaiting_input`. La oficina deja pendiente una sesión que solo mandó `SessionStart`, así que una sesión abierta y quieta no se veía. Al compactar, Claude sigue trabajando y no se manda.
+- **Inactividad:** el plazo pasa de 30 minutos a 8 horas, para que una sesión que espera a Eduardo se vea durante el día de trabajo. `docker-compose.yml` ahora pasa `COLECTOR_INACTIVA_MIN` al bridge; antes, el valor del `.env` no llegaba.
+

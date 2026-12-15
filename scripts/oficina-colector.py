@@ -189,6 +189,19 @@ def post(event: dict[str, Any], cfg: dict[str, str]) -> None:
     urllib.request.urlopen(req, timeout=3).close()
 
 
+def follow_up(raw: dict[str, Any], event: dict[str, Any]) -> dict[str, Any] | None:
+    """Lo que se manda después del evento, o None.
+
+    Al abrir, retomar o limpiar una sesión, Claude espera a Eduardo. La oficina deja pendiente una sesión
+    que solo mandó SessionStart, y sin esto una sesión abierta y quieta no se veía. Al compactar, Claude
+    sigue trabajando: no se manda nada.
+    """
+    if event["hook_event_name"] != "SessionStart" or raw.get("source") == "compact":
+        return None
+    keep = {k: event[k] for k in ("session_id", "agent_name", "cwd")}
+    return {"hook_event_name": "TurnEnd", "awaiting_input": True, **keep}
+
+
 def main() -> None:
     try:
         raw = json.load(sys.stdin)
@@ -211,6 +224,9 @@ def main() -> None:
             time.sleep(0.3)  # que no le gane al ToolStart, que va en otro proceso
         try:
             post(event, cfg)
+            after = follow_up(raw, event)
+            if after:
+                post(after, cfg)
         finally:
             os._exit(0)
     except Exception:
