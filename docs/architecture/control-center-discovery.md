@@ -164,7 +164,7 @@ Las preguntas tal como se plantearon:
 
 ## 8. Backlog ajustado
 
-Estado verificado al 2026-12-10, al cerrar el MVP: todos los PRs del Control Center están mergeados y desplegados, con el fork en `6195dd5` (parches 1 a 6). Queda solo CC-010, en espera hasta que el uso diario muestre qué hace falta.
+Estado verificado al 2026-12-10, al cerrar el MVP: todos los PRs del Control Center están mergeados y desplegados, con el fork en `bac648c` (parches 1 a 7). Queda solo CC-010, en espera hasta que el uso diario muestre qué hace falta.
 
 | Issue | Objetivo | Cambio respecto del documento | Depende de |
 |---|---|---|---|
@@ -241,14 +241,14 @@ En total, 3 archivos modificados (+~35 líneas) y 2 nuevos (provider y tests). N
 | Componente | Versión |
 |---|---|
 | Pixel Agents upstream | v1.6.0 `4dd14d6` |
-| Fork en producción | `maxiar-org/pixel-agents`, rama `integration`, `6195dd5` (`ARG PIXEL_SHA` en `oficina/Dockerfile`) |
-| Parches del fork | 1: provider `openhands` y ruteo por `providerId`; 2: auditoría de dependencias (`ws` vulnerable); 3: nombre del agente desde un provider push (`agent_name`); 4: última herramienta para clientes tardíos; 5: responder desde la oficina y correcciones de «Waiting for input»; 6: aprobación pendiente («Needs approval») desde un provider push. Detalle en [docs/fork-patches.md del fork](https://github.com/maxiar-org/pixel-agents/blob/6195dd5/docs/fork-patches.md) |
+| Fork en producción | `maxiar-org/pixel-agents`, rama `integration`, `bac648c` (`ARG PIXEL_SHA` en `oficina/Dockerfile`) |
+| Parches del fork | 1: provider `openhands` y ruteo por `providerId`; 2: auditoría de dependencias (`ws` vulnerable); 3: nombre del agente desde un provider push (`agent_name`); 4: última herramienta para clientes tardíos; 5: responder desde la oficina y correcciones de «Waiting for input»; 6: aprobación pendiente («Needs approval») desde un provider push; 7: los personajes ociosos pasean dentro de su área. Detalle en [docs/fork-patches.md del fork](https://github.com/maxiar-org/pixel-agents/blob/bac648c/docs/fork-patches.md) |
 | OpenHands Agent Canvas | 1.24.0 |
 | Contrato del bridge | Provider `openhands`, `protocolVersion` 1, 5 eventos (SessionStart, ToolStart, ToolEnd, TurnEnd, SessionEnd) con `agent_name` opcional y `awaiting_input` en `TurnEnd` |
 | Acciones | Bridge: `GET /pregunta?session=<id>` y `POST /responder` con `{session, text}`; oficina: `GET /api/actions/question/:agentId` y `POST /api/actions/answer/:agentId` |
 | Node | 20 o superior |
 
-El Dockerfile fija el SHA completo `6195dd59d5b4da8c34f361650b856ea5a27cac02` y usa Node 22. El contrato del provider declara `protocolVersion` 1; el bridge manda los cinco eventos con `agent_name` opcional y `awaiting_input` en `TurnEnd`, sin incluir `protocolVersion` en cada POST. El colector de la Mac suma un sexto, `PermissionRequest`, sin campos propios.
+El Dockerfile fija el SHA completo `bac648ca2ccd800f5ddde1d624c4aa896a8455d2` y usa Node 22. El contrato del provider declara `protocolVersion` 1; el bridge manda los cinco eventos con `agent_name` opcional y `awaiting_input` en `TurnEnd`, sin incluir `protocolVersion` en cada POST. El colector de la Mac suma un sexto, `PermissionRequest`, sin campos propios.
 
 ## 11. Prueba en vivo (2026-12-10)
 
