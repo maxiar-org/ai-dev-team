@@ -189,6 +189,7 @@ services:
       OFICINA_ACCIONES_TOKEN: ${OFICINA_ACCIONES_TOKEN:-}
       # Colector de la Mac (CC-012): sin COLECTOR_TOKEN no escucha.
       COLECTOR_TOKEN: ${COLECTOR_TOKEN:-}
+      COLECTOR_INACTIVA_MIN: ${COLECTOR_INACTIVA_MIN:-480}
       GITHUB_TOKEN: ${GITHUB_TOKEN}
       GITHUB_ORG: ${GITHUB_ORG:-maxiar-org}
       BOT_LOGIN: ${BOT_LOGIN:-maxiar-ai-dev-team-bot}

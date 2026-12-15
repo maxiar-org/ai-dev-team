@@ -134,9 +134,10 @@ una pregunta con opciones, muestra **Waiting for input**: en una sesión de la M
    `scripts/oficina-colector-install.sh`. El instalador agrega el hook al lado de los de Pixel Agents y guarda una
    copia de `~/.claude/settings.json`. Se saca con `scripts/oficina-colector-install.sh --uninstall`.
 
+Una sesión aparece apenas la abrís o la retomás, en **Waiting for input**, aunque todavía no haya hecho nada.
 Archivar o cerrar una sesión desde la app de Claude no avisa a la oficina. Por eso una sesión sin actividad por
-30 minutos se cierra sola (`COLECTOR_INACTIVA_MIN` en el `.env` cambia el plazo). Si la retomás, vuelve a aparecer
-en su área con el próximo evento.
+8 horas se cierra sola (`COLECTOR_INACTIVA_MIN` en el `.env`, en minutos, cambia el plazo). Si la retomás,
+vuelve a aparecer en su área con el próximo evento.
 
 El hook nunca frena a Claude: manda en segundo plano y, si falla, no pasa nada. En el log por hora del bridge,
 `colector: {'recibidos': N, 'rechazados': M, 'inactivas': K}` cuenta los eventos y las sesiones cerradas por inactividad; si `rechazados` crece, el hook y el colector no

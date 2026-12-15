@@ -291,7 +291,7 @@ def start_colector(bridge: Bridge, env: Mapping[str, str]):
         return None
     from .oficina_colector import Colector, serve
 
-    colector = Colector(bridge._send, idle=float(env.get("COLECTOR_INACTIVA_MIN", "30")) * 60)
+    colector = Colector(bridge._send, idle=float(env.get("COLECTOR_INACTIVA_MIN", "480")) * 60)
     bridge.on_office_restart.append(colector.office_restarted)
     # Solo en la red `publico`, por donde entra cloudflared (colector.maxiar.dev, con service token de Access).
     host = socket.gethostbyname(env.get("COLECTOR_HOST", "colector-publico"))

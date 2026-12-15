@@ -172,3 +172,16 @@ def test_every_event_of_a_session_carries_the_same_name(tmp_path):
     assert not (cache / "s1").exists()  # al cerrar la sesión se borra
     assert hook.session_name({"session_id": "../x", "hook_event_name": "Stop", "transcript_path": path},
                              cache) == hook.AGENT_NAME
+
+
+def test_an_opened_session_shows_up_waiting_for_eduardo():
+    for source in ("startup", "resume", "clear"):
+        raw = {"hook_event_name": "SessionStart", "session_id": "s", "cwd": "/x/nikito", "source": source}
+        event = hook.translate(raw, agent_name="Claude · Algo")
+        assert hook.follow_up(raw, event) == {"hook_event_name": "TurnEnd", "awaiting_input": True,
+                                              "session_id": "mac-s", "agent_name": "Claude · Algo",
+                                              "cwd": "/mac/nikito"}
+    compact = {"hook_event_name": "SessionStart", "session_id": "s", "cwd": "/x/nikito", "source": "compact"}
+    assert hook.follow_up(compact, hook.translate(compact)) is None  # sigue trabajando
+    stop = {"hook_event_name": "Stop", "session_id": "s"}
+    assert hook.follow_up(stop, hook.translate(stop)) is None

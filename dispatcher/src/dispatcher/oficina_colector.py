@@ -40,7 +40,7 @@ FIELDS: dict[str, dict[str, int | None]] = {
     "SessionEnd": {"reason": 40},
 }
 COMMON = {"agent_name": 40}
-IDLE_SECONDS = 30 * 60
+IDLE_SECONDS = 8 * 3600  # una sesión abierta y quieta se ve durante el día de trabajo
 FORGET_SECONDS = 24 * 3600  # una sesión cerrada por inactividad se recuerda un día, por si vuelve
 DEFAULT_CWD = CWD_PREFIX + "claude"
 
